@@ -490,3 +490,25 @@ def test_madness_no_repite_si_la_pagina_2_es_la_1():
     evs = list(rm.madness(Ctx(fetcher=f, today=HOY, horizon=HOY + timedelta(days=400))))
     unicos = rm.madness_parse(html("madness"), "u", HOY)
     assert len(evs) == len(unicos) and len(f.urls) <= 2
+
+
+def test_laganzua_anio_siguiente_por_su_pagina_del_anio():
+    # "enero-2027" enseñaba enero de 2026: el año en curso va por meses y los siguientes, por la página del año
+    from scraper.sources import agregadores as ag
+    from scraper.sources.base import Ctx
+
+    class F:
+        def __init__(self):
+            self.urls = []
+
+        def get(self, url, **kw):
+            self.urls.append(url)
+            if url.endswith("/2027"):
+                return html("laganzua_2027")
+            return "<html></html>"
+    f = F()
+    evs = list(ag.laganzua(Ctx(fetcher=f, today=date(2026, 12, 19), horizon=date(2027, 3, 31))))
+    assert "https://www.laganzua.net/conciertos/madrid/diciembre-2026" in f.urls
+    assert not any("enero-2027" in u or "febrero-2027" in u for u in f.urls)
+    assert "https://www.laganzua.net/conciertos/madrid/2027" in f.urls
+    assert len(evs) == 20 and min(e.fecha for e in evs) == date(2027, 1, 2)

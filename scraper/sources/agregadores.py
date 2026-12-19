@@ -32,11 +32,19 @@ def norm_sala_vacia(s: str) -> bool:
     return bool(re.search(r"(?i)por confirmar|sin confirmar|^tba$|^por determinar", s or ""))
 
 
+LAGANZUA_ANIO = "https://www.laganzua.net/conciertos/madrid/{y}"
+
+
 def laganzua(ctx: Ctx):
-    for y, m in months_in_window(ctx.today, ctx.horizon):
-        base = LAGANZUA.format(mes=MESES_ES[m - 1], y=y)
+    """Una página por mes, pero solo del año en curso: "enero-2027" enseñaba enero de 2026 (vacío), así que en
+    diciembre de 2026 la agenda se iba quedando sin conciertos. Los años siguientes, la página del año (de 20 en
+    20 y por fecha)."""
+    bases = [LAGANZUA.format(mes=MESES_ES[m - 1], y=y) for y, m in months_in_window(ctx.today, ctx.horizon)
+             if y == ctx.today.year]
+    bases += [LAGANZUA_ANIO.format(y=y) for y in range(ctx.today.year + 1, ctx.horizon.year + 1)]
+    for base in bases:
         seen = set()
-        for page in range(1, 40):
+        for page in range(1, 120):
             url = base if page == 1 else f"{base}/pagina-{page}"
             try:
                 html = ctx.get(url)
@@ -50,6 +58,8 @@ def laganzua(ctx: Ctx):
                 break
             seen |= keys
             yield from evs
+            if min(e.fecha for e in evs) > ctx.horizon:
+                break
 
 
 # ------------------------------------------------------------------ Conciertos por Madrid
