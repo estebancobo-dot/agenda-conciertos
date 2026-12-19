@@ -273,7 +273,8 @@ def madness_parse(raw: str, page_url: str, today: date) -> list:
     s = soup_of(html)
     evs = []
     for art in s.select("article.product-miniature, article"):
-        title = art.select_one(".product-title a, h2 a, h3 a, h5 a")
+        # desde diciembre de 2026 el título es el propio enlace (a.product-title); antes, un enlace dentro
+        title = art.select_one(".product-title a, a.product-title, h2 a, h3 a, h5 a")
         if not title:
             continue
         nombre = re.sub(r"\s*\((?:Madrid|[^)]*)\)\s*$", "", text(title))
@@ -285,6 +286,11 @@ def madness_parse(raw: str, page_url: str, today: date) -> list:
         m = re.search(r"20\d\d\s*\|\s*([^|(]+?)\s*\|\s*\(\s*\|\s*([^|]*)\|", t)
         sala = clean(m.group(1)) if m else ""
         direccion = clean(m.group(2)) if m else ""
+        if not sala and desc.find("strong"):
+            # "<strong>Copérnico</strong> (C. de Fernández de los Ríos, 67)": la sala en negrita y la dirección detrás
+            sala = clean(text(desc.find("strong")))
+            md0 = re.search(r"\(([^)]*)\)", t[t.find(sala) + len(sala):] if sala in t else "")
+            direccion = clean(md0.group(1)) if md0 else ""
         ciudad = "Madrid"
         md = re.search(r",\s*([A-ZÁÉÍÓÚ][\wáéíóúñ\s-]+)$", direccion)
         if md and municipio(md.group(1)):
@@ -304,11 +310,15 @@ def madness_parse(raw: str, page_url: str, today: date) -> list:
 
 def madness(ctx: Ctx):
     base = "https://www.madnesslive.es/es/14-conciertos-en-madrid"
+    vistos: set[tuple] = set()
     for page in range(1, 10):
         url = base if page == 1 else f"{base}?page={page}"
-        evs = madness_parse(ctx.get(url), url, ctx.today)
+        # desde diciembre de 2026 enseña todos en una página y ?page=N repite la primera: se para en cuanto una
+        # página no trae nada nuevo
+        evs = [e for e in madness_parse(ctx.get(url), url, ctx.today) if (e.url, e.fecha, e.artista) not in vistos]
         if not evs:
             break
+        vistos.update((e.url, e.fecha, e.artista) for e in evs)
         yield from evs
         if len(evs) < 20:
             break

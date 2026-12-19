@@ -1210,6 +1210,8 @@ def informe_fuentes(fuentes: list[Source], resultados: dict, recs: list[dict], a
         solo = [r for r in mios if {grupo.get(f["id"], f["id"]) for f in r["fuentes"]} == {s.grupo}]
         nuevos = [r for r in mios if r["id"] not in anteriores_ids]
         h = historial.get(s.id, {})
+        if h.get("ultima_ok", "") < HABITUAL_DESDE.get(s.id, ""):
+            h = {}   # la web cambió lo que publica a propósito: lo habitual se mide desde entonces
         aviso, problema = None, False
         if res.get("estado") == "bloqueado_robots" and h.get("ultimo_conteo", 0) > 0:
             # no es un cambio de diseño: la sala ha cambiado su robots.txt (se respeta). Hay que decidir si se quita
@@ -1259,6 +1261,10 @@ def informe_fuentes(fuentes: list[Source], resultados: dict, recs: list[dict], a
             historial[s.id] = {"ultima_ok": hoy.isoformat(), "ultimo_conteo": len(mios), "campos": res.get("campos")}
     return out
 
+
+# Fuentes que publican menos a propósito (no es un fallo del lector): lo habitual se cuenta desde esa fecha, para que
+# el aviso de "muchos menos conciertos de lo habitual" no se quede para siempre
+HABITUAL_DESDE = {"totalstage": "2026-12-19"}   # su página de Madrid pasó a enseñar solo los 60 más próximos
 
 # fuentes bloqueadas (robots.txt) y la vía permitida por la que siguen llegando sus conciertos
 ALTERNATIVAS = {"villanos": "su venta de entradas en Enterticket (fuente Enterticket)"}

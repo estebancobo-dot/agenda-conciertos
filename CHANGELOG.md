@@ -2,6 +2,8 @@
 
 ## 2.92.2 — 2026-12-19
 
+- **Madness Live** vuelve a leerse (no daba nada desde el 26/11): su tienda cambió el título de cada concierto a otra etiqueta. Ahora enseña todos en una página y las siguientes repiten la primera: se para en cuanto una no trae nada nuevo. 23 conciertos, con su sala.
+- **Total Stage** se ha mudado a www.totalstage.app y su página de Madrid solo enseña los 60 conciertos más próximos (unas cuatro semanas). Se lee la dirección nueva y su tamaño habitual se cuenta desde hoy, para que no siga avisando de que da «muchos menos conciertos de lo habitual». Aporta poco propio: copia los datos de conciertos.club, que ya se lee.
 - **La validación de la web fallaba desde el 14/12 con la web bien.** Una de sus comprobaciones abre una ficha de la lista y compara el título con el nombre del concierto; cuando le tocaba un festival («Billboard Nº1 2026»), el título lleva delante la etiqueta «Festival» y no coincidía. Ahora se compara el nombre sin la etiqueta. Las actualizaciones y la publicación siguieron funcionando todos esos días.
 
 ## 2.92.1 — 2026-11-21

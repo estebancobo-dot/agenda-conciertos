@@ -464,3 +464,29 @@ def test_hoja_publica_de_conciertos():
     assert e["Los Pintores"].precio is None and e["Los Pintores"].hora == "19:30"   # "el precio es un limón"
     # la duda de la hoja sobre la fecha queda a la vista
     assert "a saber cuándo es" in e["Destroyer"].nota
+
+
+def test_madness_diciembre_2026():
+    # el título es el propio enlace (a.product-title) y la sala va en negrita con la dirección pegada detrás
+    evs = {e.artista: e for e in rm.madness_parse(html("madness_2026_12"), "u", date(2026, 12, 19))}
+    assert len(evs) == 4
+    s = evs["SLIFT"]
+    assert (str(s.fecha), s.sala, s.ciudad, s.precio, s.hora) == ("2027-02-05", "Copérnico", "Madrid", "20,00 €", None)
+    assert evs["Obscura"].sala == "Revi Live"
+
+
+def test_madness_no_repite_si_la_pagina_2_es_la_1():
+    from datetime import timedelta
+    from scraper.sources.base import Ctx
+
+    class F:
+        def __init__(self):
+            self.urls = []
+
+        def get(self, url, **kw):
+            self.urls.append(url)
+            return html("madness")   # ?page=2, 3… devuelven lo mismo que la primera
+    f = F()
+    evs = list(rm.madness(Ctx(fetcher=f, today=HOY, horizon=HOY + timedelta(days=400))))
+    unicos = rm.madness_parse(html("madness"), "u", HOY)
+    assert len(evs) == len(unicos) and len(f.urls) <= 2

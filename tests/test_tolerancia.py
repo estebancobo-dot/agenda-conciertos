@@ -145,3 +145,17 @@ def test_utf8_sin_declarar_no_se_adivina(monkeypatch):
     r2.status_code, r2._content, r2.encoding = 200, html.encode("latin-1"), None
     monkeypatch.setattr(f.session, "request", lambda *a, **k: r2)
     assert "Brujería" in f.get("https://revi.test/otra", check_robots=False)
+
+
+def test_fuente_que_publica_menos_a_proposito(monkeypatch):
+    # Total Stage pasó a enseñar solo los 60 más próximos: lo habitual se cuenta desde esa fecha y no avisa siempre
+    from datetime import date as d
+    from scraper import pipeline as Pp
+    monkeypatch.setitem(Pp.HABITUAL_DESDE, "mev", "2026-09-28")
+    s = fuente("mev", None)
+    recs = [{"id": str(i), "fecha": "2026-10-01", "fuentes": [{"id": "mev"}]} for i in range(5)]
+    h = {"mev": {"ultima_ok": "2026-09-25", "ultimo_conteo": 40}, "_fallos": {"mev": 3}}
+    for _ in range(2):
+        f = Pp.informe_fuentes([s], {"mev": {"funciono": True, "brutos": 5}}, recs, set(), h, d(2026, 9, 30))[0]
+        assert f["aviso"] is None
+    assert h["mev"] == {"ultima_ok": "2026-09-30", "ultimo_conteo": 5, "campos": None} and "mev" not in h["_fallos"]

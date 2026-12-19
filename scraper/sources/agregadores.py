@@ -530,7 +530,9 @@ def radar_cpm(ctx: Ctx):
 
 
 # ------------------------------------------------------------------ Total Stage (agenda de la comunidad)
-TOTALSTAGE = "https://totalstage.vercel.app/eventos/madrid"
+# desde diciembre de 2026 en www.totalstage.app (la dirección antigua redirige) y la página de Madrid solo enseña los
+# 60 conciertos más próximos (unas cuatro semanas); su agenda completa se monta con JavaScript
+TOTALSTAGE = "https://www.totalstage.app/eventos/madrid"
 
 
 def totalstage_parse(html: str, page_url: str, today: date) -> list:

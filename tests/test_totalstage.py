@@ -20,7 +20,7 @@ def test_hora_sala_y_estilo():
     f = next(x for x in evs() if x.artista == "Fyahbwoy")
     assert (f.fecha, f.hora, f.sala, f.ciudad, f.estilo) == (date(2026, 10, 4), "20:00", "La Riviera", "Madrid",
                                                            "Reggae/Ska")
-    assert f.url == "https://totalstage.vercel.app/concierto/Fyahbwoy/2026-10-04"
+    assert f.url == TOTALSTAGE.replace("/eventos/madrid", "/concierto/Fyahbwoy/2026-10-04")
 
 
 def test_sin_hora_no_se_inventa():
