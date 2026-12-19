@@ -570,7 +570,10 @@ def ficha_funcional(pg, cid):
     """Lo que enseña la ficha es lo que dicen los datos del concierto."""
     f = pg.evaluate("""(id)=>{const r=BYID[id]; const t=document.querySelector('#main').innerText;
        const links=[...document.querySelectorAll('#main a[href^="http"]')].map(a=>a.href);
-       return {artista:document.querySelector('.dt h2').innerText.trim(), esperado:r.artista, sala:r.sala,
+       // el título sin la etiqueta «Festival» (desde el 14/12/2026 la ficha elegida era a veces un festival y la
+       // comprobación fallaba con la web bien)
+       const h=document.querySelector('.dt h2').cloneNode(true); h.querySelectorAll('.fest').forEach(e=>e.remove());
+       return {artista:h.textContent.trim(), esperado:r.artista, sala:r.sala,
                tiene_sala:t.includes(r.sala), fuentes:(r.fuentes||[]).length, enlaces:links.length,
                enlaces_fuente:(r.fuentes||[]).filter(f=>f.url&&links.includes(new URL(f.url,location.href).href)).length,
                cargando:t.includes('Cargando')}}""", cid)

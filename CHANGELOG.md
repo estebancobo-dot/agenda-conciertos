@@ -1,5 +1,9 @@
 # Versiones
 
+## 2.92.2 — 2026-12-19
+
+- **La validación de la web fallaba desde el 14/12 con la web bien.** Una de sus comprobaciones abre una ficha de la lista y compara el título con el nombre del concierto; cuando le tocaba un festival («Billboard Nº1 2026»), el título lleva delante la etiqueta «Festival» y no coincidía. Ahora se compara el nombre sin la etiqueta. Las actualizaciones y la publicación siguieron funcionando todos esos días.
+
 ## 2.92.1 — 2026-11-21
 
 - **Madrid en Vivo: eventos con varias fechas** («Todos los VIERNES del 06/11/2026 al 27/11/2026»). Su buscador y su API solo dan la primera fecha, y en cuanto pasaba, el resto desaparecía de la agenda (Mr. Black en Jazzville, Thunder Blues en Thundercat, La Banda del Cien…). Ahora se mira la página de esos eventos (una vez por semana) y salen sus próximas fechas, hasta 8, con la hora del pase si la dice.
