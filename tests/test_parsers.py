@@ -512,3 +512,24 @@ def test_laganzua_anio_siguiente_por_su_pagina_del_anio():
     assert not any("enero-2027" in u or "febrero-2027" in u for u in f.urls)
     assert "https://www.laganzua.net/conciertos/madrid/2027" in f.urls
     assert len(evs) == 20 and min(e.fecha for e in evs) == date(2027, 1, 2)
+
+
+def test_circo_price():
+    # tarjetas: solo "Música"; la ficha da inicio y fin con año; un rango sale en su primera fecha con aviso
+    tarjetas = salas.price_tarjetas(html("price_programacion"), salas.PRICE)
+    assert {t["categoria"] for t in tarjetas} == {"Circo", "Música"}
+    m = next(t for t in tarjetas if t["titulo"] == "MARWÁN")
+    assert m["url"] == "https://www.teatrocircoprice.es/programacion/marwan-2" and "madrid-destino" in m["entradas"]
+    assert salas.price_ficha(html("price_ficha_marwan")) == (date(2027, 1, 21), date(2027, 1, 29))
+    from datetime import timedelta
+    from scraper.sources.base import Ctx
+
+    class F:
+        def get(self, url, **kw):
+            if "?page=" in url:
+                return "<html></html>"
+            return html("price_programacion") if url == salas.PRICE else html("price_ficha_marwan")
+    evs = list(salas.price(Ctx(fetcher=F(), today=date(2026, 12, 19), horizon=date(2027, 12, 31))))
+    assert {e.artista for e in evs} == {"MARWÁN", "RUFUS T. FIREFLY"}   # el circo no
+    e = next(x for x in evs if x.artista == "MARWÁN")
+    assert e.fecha == date(2027, 1, 21) and e.hora is None and "del 21/1 al 29/1" in e.nota

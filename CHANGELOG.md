@@ -2,6 +2,8 @@
 
 ## 2.92.2 — 2026-12-19
 
+- **Nueva fuente: Teatro Circo Price** (web oficial), solo su programación de música: 18 conciertos (Violeta, Rufus T. Firefly, Santiago Auserón, Fito & Fitipaldis…), con enlace de compra. Si tiene varias funciones, la web solo da el rango: sale la primera fecha y la nota lo dice. Sin hora: la que trae su ficha es la de creación de la página, no la del concierto.
+- Círculo de Bellas Artes: no se añade. Su agenda no tiene conciertos propios; los que salen en la agenda con esa sala son sesiones Candlelight que llegan por conciertos.club.
 - **La Ganzúa daba cada vez menos conciertos (de 42 a 7) y ahora da 379.** Se lee mes a mes, pero su página «enero-2027» enseñaba enero de 2026 (vacía): desde finales de noviembre solo entraba diciembre. Los años siguientes se leen ahora por la página del año, que sí funciona.
 - **Madness Live** vuelve a leerse (no daba nada desde el 26/11): su tienda cambió el título de cada concierto a otra etiqueta. Ahora enseña todos en una página y las siguientes repiten la primera: se para en cuanto una no trae nada nuevo. 23 conciertos, con su sala.
 - **Total Stage** se ha mudado a www.totalstage.app y su página de Madrid solo enseña los 60 conciertos más próximos (unas cuatro semanas). Se lee la dirección nueva y su tamaño habitual se cuenta desde hoy, para que no siga avisando de que da «muchos menos conciertos de lo habitual». Aporta poco propio: copia los datos de conciertos.club, que ya se lee.

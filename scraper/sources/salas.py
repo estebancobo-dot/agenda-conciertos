@@ -975,6 +975,58 @@ def salas_js(ctx: Ctx):
             ctx.errors.append(f"{url}: {type(e).__name__}: {str(e)[:120]}")
 
 
+# ------------------------------------------------------------------ Teatro Circo Price (Madrid Destino)
+# Programación en tarjetas (categoría, día y mes sin año, título y enlace de compra) por páginas (?page=1…). La ficha
+# de cada espectáculo trae en JSON-LD el inicio y el fin con año. Solo la categoría "Música". Si es un rango (varias
+# funciones), la web no dice qué días: se da la primera fecha y se avisa en la nota. Su JSON-LD lleva como hora la de
+# creación de la ficha ("09:50:45"): la hora no se usa.
+PRICE = "https://www.teatrocircoprice.es/programacion"
+
+
+def price_tarjetas(html: str, page_url: str) -> list[dict]:
+    s = soup_of(html)
+    out = []
+    for row in s.select(".views-row"):
+        a = row.select_one(".field-name-node-title a[href]")
+        tag = text(row.select_one(".field-name-field-tags .tag"))
+        if not a:
+            continue
+        compra = row.select_one(".field-name-field-ticketing-links a[href]")
+        img = row.select_one("img[src]")
+        out.append({"titulo": clean(text(a)), "url": urljoin(page_url, a["href"]), "categoria": clean(tag),
+                    "entradas": compra["href"] if compra else None,
+                    "imagen": urljoin(page_url, img["src"]) if img else None})
+    return out
+
+
+def price_ficha(html: str) -> tuple[date | None, date | None]:
+    for ev in jsonld_events(soup_of(html)):
+        ini, fin = (re.match(r"(\d{4})-(\d\d)-(\d\d)", str(ev.get(k) or "")) for k in ("startDate", "endDate"))
+        if ini:
+            f0 = date(int(ini.group(1)), int(ini.group(2)), int(ini.group(3)))
+            f1 = date(int(fin.group(1)), int(fin.group(2)), int(fin.group(3))) if fin else None
+            return f0, f1
+    return None, None
+
+
+def price(ctx: Ctx):
+    for n in range(12):
+        url = PRICE if n == 0 else f"{PRICE}?page={n}"
+        html = ctx.get(url)
+        for t in price_tarjetas(html, url):
+            if t["categoria"].lower() != "música":
+                continue
+            f0, f1 = price_ficha(ctx.get(t["url"]))
+            if not f0 or (f1 or f0) < ctx.today:
+                continue
+            nota = (f"Varias funciones del {f0.day}/{f0.month} al {f1.day}/{f1.month} (la web no dice qué días): "
+                    "aquí la primera.") if f1 and f1 > f0 else None
+            yield make(f0, t["titulo"], t["url"], sala="Teatro Circo Price", ciudad="Madrid", entradas=t["entradas"],
+                       imagen=t["imagen"], nota=nota)
+        if f"page={n + 1}" not in html:
+            break
+
+
 # ------------------------------------------------------------------ registro de salas
 def _sec(url, sala, ciudad="Madrid", **kw):
     def run(ctx: Ctx):
@@ -1007,6 +1059,7 @@ PARSERS = {
     "honky": _one("https://clubhonky.com/programacion/", honky_parse),
     "silikona": _one("https://silikona.es/", silikona_parse),
     "clamores": _one("https://www.salaclamores.es/calendario", clamores_parse),
+    "price": price,
     "siroco": _siroco,
     # Wix: la agenda va en los datos del widget de eventos (estaba descartada por "sin fechas legibles en el HTML")
     "rocklab": _one("https://www.therocklab.es/eventosrocklab",
@@ -1080,3 +1133,4 @@ def berlin_parse(html: str, page_url: str, today: date) -> list:
 
 def berlin(ctx: Ctx):
     yield from berlin_parse(ctx.get(BERLIN), BERLIN, ctx.today)
+

@@ -124,6 +124,9 @@ FUENTES: list[Source] = [
     S("galileo", "Galileo Galilei (web oficial)", "https://salagalileo.es/", "sala", 1, "alta", "galileo",
       otras.galileo, notas="Su hosting a veces responde con un captcha anti-bots; sus conciertos llegan también por "
                            "Madrid en Vivo y conciertos.club."),
+    S("price", "Teatro Circo Price (web oficial)", salas.PRICE, "sala", 1, "alta", "price", salas.PARSERS["price"],
+      notas="Solo la categoría Música. Si un espectáculo tiene varias funciones, la web solo da el rango: sale la "
+            "primera fecha con un aviso."),
     S("rocklab", "The RockLab, Coslada (web oficial)", "https://www.therocklab.es/eventosrocklab", "sala", 1, "alta",
       "rocklab", salas.PARSERS["rocklab"]),
     S("siroco", "Sala Siroco (web oficial)", "https://siroco.es/agenda/", "sala", 1, "alta", "siroco", salas.PARSERS["siroco"]),
