@@ -533,3 +533,12 @@ def test_circo_price():
     assert {e.artista for e in evs} == {"MARWÁN", "RUFUS T. FIREFLY"}   # el circo no
     e = next(x for x in evs if x.artista == "MARWÁN")
     assert e.fecha == date(2027, 1, 21) and e.hora is None and "del 21/1 al 29/1" in e.nota
+
+
+def test_la_hora_del_blues_solo_madrid():
+    from scraper.sources.otras import LHB, lhb_parse
+    evs = lhb_parse(html("lahoradelblues_agenda"), LHB, date(2026, 12, 19))
+    assert len(evs) == 19 and {e.ciudad for e in evs} == {"Madrid"}   # Barcelona, Valencia… fuera
+    d = next(e for e in evs if e.artista == "Doctor Velvet Revival")
+    assert (str(d.fecha), d.sala, d.precio, d.hora) == ("2026-12-19", "Sala Villanos", "18 €", None)
+    assert next(e for e in evs if e.artista == "Del Toro Blues Band").precio == "Entrada libre"

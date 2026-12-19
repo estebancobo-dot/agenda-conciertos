@@ -281,6 +281,42 @@ def galileo(ctx: Ctx):
     yield from galileo_parse(ctx.get(url), url, ctx.today)
 
 
+# ------------------------------------------------------------------ La Hora del Blues (agenda de blues de España)
+# Modern Events Calendar: la página de agenda trae en JSON-LD los actos del mes en curso de toda España (fecha sin
+# hora, lugar "El Intruso. Madrid" con su dirección y la entrada en la descripción). Solo los de la Comunidad de
+# Madrid. El mes siguiente no viene en la página: entra cuando empieza el mes (sus actos suelen ser semanales).
+LHB = "https://www.lahoradelblues.com/agenda/"
+
+
+def lhb_parse(html: str, page_url: str, today: date) -> list:
+    out = []
+    for ev in jsonld_events(soup_of(html)):
+        loc = ev.get("location") or {}
+        lugar = clean(htmlmod.unescape(str(loc.get("name") or "")))
+        direccion = clean(htmlmod.unescape(str(loc.get("address") or "")))
+        mu = municipio(direccion.rsplit(".", 1)[-1]) or municipio(lugar.rsplit(".", 1)[-1])
+        m = re.match(r"(\d{4})-(\d\d)-(\d\d)", str(ev.get("startDate") or ""))
+        nombre = clean(htmlmod.unescape(str(ev.get("name") or "")))
+        if not (m and mu and nombre):
+            continue
+        f = date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        if f < today:
+            continue
+        sala = re.sub(r"\.\s*[^.]+$", "", lugar) if "." in lugar else lugar   # "El Intruso. Madrid" → "El Intruso"
+        desc = clean(re.sub(r"<[^>]+>", " ", htmlmod.unescape(str(ev.get("description") or ""))))
+        precio = "Entrada libre" if re.search(r"(?i)entrada libre|gratis", desc) else None
+        mp = re.search(r"(\d+(?:[.,]\d+)?)\s*(?:€|euros)", desc)
+        if mp and not precio:
+            precio = f"{mp.group(1)} €"
+        out.append(make(f, nombre, str(ev.get("url") or page_url), split=False, sala=sala, ciudad=mu, precio=precio,
+                        estilo="Blues (agenda de blues)"))
+    return out
+
+
+def lhb(ctx: Ctx):
+    yield from lhb_parse(ctx.get(LHB), LHB, ctx.today)
+
+
 # ------------------------------------------------------------------ Big Mama Ballroom (página de blues)
 def bigmama(ctx: Ctx):
     url = "https://bigmamaballroom.com/conciertos-blues/"

@@ -35,6 +35,10 @@ FUENTES: list[Source] = [
       "hoja_conciertos", ag.hoja,
       notas="Lista hecha a mano, sobre todo indie, rock y salas pequeñas. Sin hora (salvo si la nota la dice); el "
             "precio es el que apunta la hoja."),
+    S("lahoradelblues", "La Hora del Blues (agenda de blues)", otras.LHB, "agregador", 3, "media", "lahoradelblues",
+      otras.lhb, notas="Agenda de blues de toda España: solo los de la Comunidad de Madrid, del mes en curso (el "
+                       "siguiente no está en la página). Estaba descartada porque bloqueaba; desde diciembre de 2026 "
+                       "se puede leer."),
     S("rockandblog", "Rock and Blog", "https://rockandblog.net/conciertos-rock-madrid/", "blog", 4, "media",
       "rockandblog", ag.rockandblog),
     S("tm_blog", "Blog de Ticketmaster (agenda rock)", "https://blog.ticketmaster.es/post/agenda-rock-2026-38621/",
@@ -225,12 +229,11 @@ NO_USAR = {
     "Agendas municipales de Getafe, Alcobendas, Arganda del Rey, San Sebastián de los Reyes y Coslada":
         "Bloqueo (403 o verificación antirobots), error de certificado o sin respuesta en todas las ejecuciones.",
     "IndyRock": "Bloquea el acceso automático.",
-    "La Hora del Blues": "Bloquea el acceso automático.",
     "Foro Azkena, Zona-Zero": "Foros: solo consulta manual (ver README).",
     # probadas el 2-10-2026 (fase 4, géneros con pocos conciertos)
     "DotheReggae (agenda de reggae)": "Responde 403 (acceso prohibido) desde GitHub; el reggae llega por conciertos.club (reggae-ska).",
     "Café Libertad 8 (cantautores)": "Su página de conciertos devuelve una imagen en vez de la agenda; sus conciertos llegan por conciertos.club.",
-    "esMadrid (agenda de música)": "La página no trae las fechas en el HTML (se cargan después con JavaScript).",
+    "esMadrid (agenda de música)": "Solo destaca unos 30 actos grandes, con la fecha dentro del texto y mezclados con ópera; ya llegan por otras agendas.",
     "Comunidad de Madrid (agenda de actividades)": "La dirección de la agenda responde 404.",
     # probadas el 2-10-2026 para Americana y folk
     "Houston Party (promotora)": "Publica fechas sin año ni sala; sus artistas llegan por otras fuentes.",
@@ -245,6 +248,10 @@ NO_USAR = {
     "Fulanita de Tal": "Sus eventos no están en la web legible; sus conciertos llegan por conciertos.club, Madrid en Vivo y Total Stage.",
     "miscalendarios.com (conciertos en Madrid)": "Copia sobre todo Madrid en Vivo (ya se lee) y Ticketmaster; lo que no "
                                                  "está en la agenda son espectáculos de tablao, DJs y jam sessions.",
+    "Planomato": "Responde 403 (acceso prohibido) al acceso automático.",
+    "Taquilla.com": "Comparador de entradas: agrupa por artista y gira (fechas de varias ciudades), sin el concierto de Madrid.",
+    "Guía del Ocio": "Publica artículos, no una agenda con fechas.",
+    "Círculo de Bellas Artes": "Su agenda no tiene conciertos propios (los de esa sala son sesiones Candlelight, que llegan por conciertos.club).",
     "SpotAPI (Spotify sin clave)": "Usa la API interna del reproductor web de Spotify, que su robots.txt prohíbe.",
 }
 
