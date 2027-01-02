@@ -11,6 +11,7 @@ Revisión de todas las fuentes, una a una, contra sus páginas y contra la web d
 - **SalirMadrid, Changó, Vistalegre, Big Mama, Independance y Teatro Circo Price**: segunda página, programación completa, horas, conciertos tributo y último día de los que tienen varias funciones.
 - **Moe** cambió sus enlaces y no se leía nada de su web (26 conciertos en enero); no se notó porque Intruso, que va en la misma fuente, sí. Ahora se avisa si una fuente pierde una de sus salas.
 - **Rockgle** entiende dos maneras nuevas de escribir fecha y sala.
+- **Blogs**: el titular ya no sale como artista («Métetelo en la cabeza», «ULTRALIGERA AGOTA SU TERCERA FECHA»), y una entrada que falla un día se vuelve a intentar (antes se daba por leída).
 - **Dos fuentes nuevas**: Condeduque (solo Música) y Live Las Ventas (sin fiestas con DJ).
 - **Año equivocado**: si una agenda anuncia algo justo un año antes que la web de la propia sala, se quita (André Rieu es el 20/1/2028, no en 2027).
 - **Control automático nuevo**: si una fuente no da nada de un mes y sí mucho de los meses de al lado, avisa. Así se habría visto lo de marzo.

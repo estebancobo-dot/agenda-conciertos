@@ -186,3 +186,33 @@ def test_blog_de_ticketmaster_lee_el_articulo_del_anio():
     urls = leer(lambda u: f'<a href="{b}post/agenda-rock-2026-38621/"></a><a href="{b}post/agenda-rock-2027-40001/"></a>',
                 ag.tm_blog)[1]
     assert urls == [b, b + "post/agenda-rock-2027-40001/"]
+
+
+def test_blogs_nombre_de_quien_toca_y_no_el_titular():
+    from scraper.sources.blogs import artista_de_titular as a
+    assert a("BOCANADA HA PRESENTADO NUEVA GIRA PARA 2027") == "BOCANADA"
+    assert a("ULTRALIGERA AGOTA SU TERCERA FECHA EN MADRID") == "ULTRALIGERA"
+    assert a("Brann Dailor, batería de MASTODON, se somete a una operación") == "MASTODON"
+    assert a("Al Jourgensen pone fecha a la despedida de MINISTRY y el lugar de su último concierto") == "MINISTRY"
+    assert a("Dirty Honey presentan «Catch My Butterfly» en Madrid") == "Dirty Honey"
+
+
+def test_blogs_solo_entradas_de_conciertos_y_reintento_si_la_web_falla():
+    from scraper.sources.blogs import blog_incremental
+
+    def ev(url, sala="Sala Nazca"):
+        return {**RawEvent(fecha=date(2027, 3, 1), artista="Grupo", url=url, sala=sala).to_dict(), "fecha": "2027-03-01"}
+    estado = {"vistos": ["https://b.es/x-viejo/"], "eventos": [
+        ev("https://b.es/grupo-gira-2027/"), ev("https://b.es/consejo-a-los-musicos/"),
+        ev("https://b.es/otro-en-madrid/", "20 de enero")]}
+
+    def web(u):
+        if u.endswith("-nuevo/"):
+            raise ConnectionError("reset")
+        return '<a href="https://b.es/grupo-nuevo/">x</a><a href="https://b.es/x-viejo/">y</a>'
+    ctx = Ctx(fetcher=F(web), today=HOY, horizon=FIN, estado=estado)
+    assert [e.url for e in blog_incremental(ctx, "https://b.es/", r"b\.es/[a-z-]+/$")] == ["https://b.es/grupo-gira-2027/"]
+    assert "https://b.es/grupo-nuevo/" not in estado["vistos"] and ctx.errors   # mañana se vuelve a intentar
+    for _ in range(2):
+        list(blog_incremental(ctx, "https://b.es/", r"b\.es/[a-z-]+/$"))
+    assert "https://b.es/grupo-nuevo/" in estado["vistos"]

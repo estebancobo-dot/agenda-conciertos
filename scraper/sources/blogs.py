@@ -16,15 +16,26 @@ from .rock_metal import parse_linea, split_lista
 _VERBOS = (r"\s+(?:llega|llegan|presenta|presentan|anuncia|anuncian|confirma|confirman|vuelve|vuelven|regresa|"
            r"regresan|girar[aá]n?|visitar[aá]n?|traen?|actuar[aá]n?|estar[aá]n?|celebra|celebran|ofrecer[aá]n?|"
            r"desembarca|desembarcan|de gira|en gira|gira|tour|en madrid|en espa[ñn]a|pasar[aá]n?|recalar[aá]n?|"
-           r"har[aá]n?|tocar[aá]n?|publica|publican|lanza|lanzan|y su|con su|con )\b")
+           r"har[aá]n?|tocar[aá]n?|publica|publican|lanza|lanzan|ha|han|agotan?|ampl[ií]an?|visitan?|se|pone|"
+           r"realizar[aá]n?|celebrar[aá]n?|presentar[aá]n?|estrenan?|sustituyen?|aplazan?|recuperan?|y su|con su|con )\b")
+# entradas que hablan de conciertos: las demás noticias (un vídeo, una entrevista) citan las fechas de la gira al final,
+# pero su titular no es el nombre de quien toca ("Métetelo en la cabeza…", "El Heavy Metal pone el broche de oro…")
+_DE_GIRA = re.compile(r"concierto|gira|tour|espan|madrid|fechas|agota|entradas|visita|20\d\d")
+# lo que la prosa deja a veces en el sitio de la sala: la fecha siguiente, o un recinto de otra ciudad
+_NO_SALA = re.compile(r"(?i)^\d{1,2} de [a-z]+$|\bmultiusos\b")
 
 
 def artista_de_titular(titulo: str) -> str:
     """Nombre del grupo tomado del titular de la entrada (lo que precede al verbo o a los dos puntos)."""
     t = clean(titulo)
+    # "Brann Dailor, batería de MASTODON, se somete…": algunos blogs escriben el grupo en mayúsculas dentro de la frase
+    caps = re.search(r"\b[A-ZÁÉÍÓÚÜÑ]{3}[A-ZÁÉÍÓÚÜÑ'&.\-]*(?:\s+[A-ZÁÉÍÓÚÜÑ&]{2,})*", t)
+    if caps and caps.start() and not t[: caps.start()].isupper() and re.search(r"[a-záéíóúñ]{2}", t[: caps.start()]) \
+            and not re.search(r"(?i)\b(conciertos|gira)\b", t):
+        return clean(caps.group(0))
     m = re.match(r"^((?:[A-Z0-9ÁÉÍÓÚÜÑ'&.\-]+\s*){1,6})(?=\s+[a-záéíóúñ«“\"]|$)", t)
     if m and len(clean(m.group(1))) >= 2 and clean(m.group(1)).upper() == clean(m.group(1)):
-        return clean(m.group(1))
+        return clean(re.split(_VERBOS, clean(m.group(1)), flags=re.I)[0])
     t = re.split(r"\s*[:|–—]\s+|\s+-\s+", t)[0]
     t = re.split(_VERBOS, t, flags=re.I)[0]
     return clean(t.strip(" «»“”\"'"))
@@ -120,6 +131,12 @@ def blog_incremental(ctx: Ctx, list_url: str, art_pattern: str, max_pages: int =
                 guardados.append(d)
         except Exception as ex:  # noqa: BLE001
             ctx.errors.append(f"{h}: {type(ex).__name__}: {ex}")
+            # una web caída un momento no puede hacer que esa entrada no se lea nunca: se vuelve a intentar otros dos días
+            fallidas = st.setdefault("fallidas", {})
+            fallidas[h] = fallidas.get(h, 0) + 1
+            if fallidas[h] < 3 and "404" not in str(ex):
+                continue
+            fallidas.pop(h)
         vistos.append(h)
     st["vistos"] = vistos[-600:]
     st["ultima_entrada"] = nuevos_urls[0] if nuevos_urls else st.get("ultima_entrada")
@@ -127,7 +144,10 @@ def blog_incremental(ctx: Ctx, list_url: str, art_pattern: str, max_pages: int =
     hoy = ctx.today.isoformat()
     st["eventos"] = [d for d in guardados if d["fecha"] >= hoy]
     for d in st["eventos"]:
-        yield RawEvent(**{**d, "fecha": date.fromisoformat(d["fecha"])})
+        if _NO_SALA.search(d.get("sala") or "") or not (parser or _DE_GIRA.search(d["url"].lower())):
+            continue
+        nombre = d["artista"] if parser else clean(re.split(_VERBOS, d["artista"], flags=re.I)[0]) or d["artista"]
+        yield RawEvent(**{**d, "artista": nombre, "fecha": date.fromisoformat(d["fecha"])})
 
 
 def dirtyrock(ctx: Ctx):
