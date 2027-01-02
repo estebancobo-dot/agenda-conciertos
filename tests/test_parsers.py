@@ -532,7 +532,8 @@ def test_circo_price():
     evs = list(salas.price(Ctx(fetcher=F(), today=date(2026, 12, 19), horizon=date(2027, 12, 31))))
     assert {e.artista for e in evs} == {"MARWÁN", "RUFUS T. FIREFLY"}   # el circo no
     e = next(x for x in evs if x.artista == "MARWÁN")
-    assert e.fecha == date(2027, 1, 21) and e.hora is None and "del 21/1 al 29/1" in e.nota
+    assert e.fecha == date(2027, 1, 21) and e.hora is None and "la última el 29/1" in e.nota
+    assert [e.fecha.day for e in evs if e.artista == "MARWÁN"] == [21, 29]   # el primer día y el último
 
 
 def test_la_hora_del_blues_solo_madrid():

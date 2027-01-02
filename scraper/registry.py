@@ -93,7 +93,7 @@ FUENTES: list[Source] = [
       "agregador", 3, "media", "qconciertos", otras.qconciertos),
     S("sbm", "Sociedad de Blues de Madrid", "https://www.sociedaddebluesdemadrid.com/", "promotora", 2, "alta", "sbm",
       otras.sbm),
-    S("bigmama", "Big Mama Ballroom (blues)", "https://bigmamaballroom.com/conciertos-blues/", "sala", 1, "alta",
+    S("bigmama", "Big Mama Ballroom (blues)", "https://bigmamaballroom.com/", "sala", 1, "alta",
       "bigmama", otras.bigmama),
     # ---------------------------------------------------------------- E. webs oficiales de salas
     S("gruta77", "Gruta 77 (web oficial)", "https://gruta77.com/events/", "sala", 1, "alta", "gruta77",
@@ -107,7 +107,7 @@ FUENTES: list[Source] = [
     S("wagon", "Sala Wagon (web oficial)", "https://www.wagon.live/", "sala", 1, "alta", "wagon", salas.PARSERS["wagon"]),
     S("revi", "Revi Live / Revi Space (web oficial)", "https://conciertos.revi.live/eventos/", "sala", 1, "alta", "revi",
       salas.PARSERS["revi"]),
-    S("chango", "Sala Changó (web oficial)", "https://www.salachango.es/", "sala", 1, "alta", "chango",
+    S("chango", "Sala Changó (web oficial)", "https://www.salachango.es/conciertos", "sala", 1, "alta", "chango",
       salas.PARSERS["chango"]),
     S("salabut", "Sala But (web oficial)", "https://www.salabut.es/agenda-conciertos/", "sala", 1, "alta", "salabut",
       salas.PARSERS["salabut"]),
@@ -129,8 +129,12 @@ FUENTES: list[Source] = [
       otras.galileo, notas="Su hosting a veces responde con un captcha anti-bots; sus conciertos llegan también por "
                            "Madrid en Vivo y conciertos.club."),
     S("price", "Teatro Circo Price (web oficial)", salas.PRICE, "sala", 1, "alta", "price", salas.PARSERS["price"],
-      notas="Solo la categoría Música. Si un espectáculo tiene varias funciones, la web solo da el rango: sale la "
-            "primera fecha con un aviso."),
+      notas="Solo la categoría Música. Si un espectáculo tiene varias funciones, la web solo da la primera y la "
+            "última: salen las dos, con un aviso."),
+    S("condeduque", "Condeduque (web oficial)", salas.CONDEDUQUE, "sala", 1, "alta", "condeduque",
+      salas.PARSERS["condeduque"], notas="Solo la disciplina Música."),
+    S("livelasventas", "Live Las Ventas (web oficial)", "https://www.livelasventas.com/eventos/", "sala", 1, "alta",
+      "livelasventas", salas.PARSERS["livelasventas"], notas="Sus conciertos; las fiestas con DJ, no."),
     # promotoras, ciclos y ticketeras (enero de 2027)
     S("inverfest", "Inverfest (web oficial)", promotoras.INVERFEST, "promotora", 2, "alta", "inverfest",
       promotoras.inverfest, notas="Festival de invierno de Madrid: un concierto por fila, con fecha, hora y sala."),
@@ -139,7 +143,8 @@ FUENTES: list[Source] = [
     S("houstonparty", "Houston Party (promotora)", promotoras.HOUSTON, "promotora", 2, "alta", "houstonparty",
       promotoras.houston),
     S("dice", "DICE (entradas)", promotoras.DICE, "ticketera", 2, "alta", "dice", promotoras.dice,
-      notas="Solo los 22 conciertos más próximos de Madrid, que son los que trae su página; se lee a diario."),
+      notas="Su página de conciertos de Madrid (los 22 más próximos) y las de los géneros en foco, que llegan más "
+            "lejos."),
     S("libertad8", "Café Libertad 8 (web oficial)", promotoras.LIBERTAD8, "sala", 1, "alta", "libertad8",
       promotoras.libertad8, notas="Solo sus conciertos (no monólogos, poesía ni cuentacuentos)."),
     S("rocklab", "The RockLab, Coslada (web oficial)", "https://www.therocklab.es/eventosrocklab", "sala", 1, "alta",
@@ -156,7 +161,7 @@ FUENTES: list[Source] = [
       "cafecentral", salas.PARSERS["cafecentral"], municipio_defecto="Madrid",
       notas="Café Central Ateneo y el auditorio de La Cátedra; las residencias de varias noches, una por noche."),
     # salas que publican su agenda con The Events Calendar (API de WordPress; comprobado el 3-10-2026)
-    S("vistalegre", "Palacio Vistalegre (web oficial)", "https://www.palaciovistalegre.com/", "sala", 1, "alta",
+    S("vistalegre", "Palacio Vistalegre (web oficial)", "https://www.palaciovistalegre.com/events/", "sala", 1, "alta",
       "vistalegre", salas.PARSERS["vistalegre"], municipio_defecto="Madrid"),
     S("eslava", "Teatro Eslava (web oficial)", "https://teatroeslava.com/conciertos/", "sala", 1, "alta", "eslava",
       salas.PARSERS["eslava"], municipio_defecto="Madrid"),
@@ -165,9 +170,10 @@ FUENTES: list[Source] = [
       notas="Sus conciertos; las sesiones de DJ, no."),
     S("tempo", "Tempo Audiophile Club (web oficial)", "https://tempoclub.es/", "sala", 1, "alta", "tempo",
       salas.PARSERS["tempo"], municipio_defecto="Madrid", notas="Sus conciertos; las sesiones de DJ, no."),
-    S("ticketandroll", "TicketAndRoll (Hangar 48, Rincón del Arte Nuevo, Jazzville)", "https://ticketandroll.com/",
-      "ticketera", 2, "alta", "ticketandroll", salas.ticketandroll, municipio_defecto="Madrid",
-      notas="Páginas de cada sala en la ticketera: salas sin web propia legible."),
+    S("ticketandroll", "TicketAndRoll (entradas de salas pequeñas)", salas.TICKETANDROLL,
+      "ticketera", 2, "alta", "ticketandroll", salas.ticketandroll,
+      notas="Su listado completo: solo los conciertos de la Comunidad de Madrid (Hangar 48, Jazzville, Rincón del Arte "
+            "Nuevo, Camping Osuna, The One Beer, Monkey Rock, Vizzio…)."),
     S("enterticket", "Enterticket (Villanos y otras salas)", "https://www.enterticket.es/", "ticketera", 2, "alta",
       "enterticket", enterticket.enterticket,
       notas="Sus páginas de evento (las permite su robots.txt), a partir de su sitemap: solo conciertos en la Comunidad "

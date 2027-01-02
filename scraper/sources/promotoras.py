@@ -9,7 +9,7 @@ from urllib.parse import urljoin
 from zoneinfo import ZoneInfo
 
 from ..normalize import clean, municipio, parse_hora
-from .base import Ctx, make, soup_of, text
+from .base import Ctx, TiempoAgotado, make, soup_of, text
 
 MADRID = ZoneInfo("Europe/Madrid")
 
@@ -129,14 +129,42 @@ def dice_parse(html: str, page_url: str, today: date) -> list:
             continue
         cent = (e.get("price") or {}).get("amount_from") or (e.get("price") or {}).get("amount")
         url = urljoin(page_url, f"/event/{e['id']}")
-        out.append(make(f, clean(re.sub(r"(?i)\s+en\s+madrid\b.*$|\s+en\s+mazo$", "", e["name"])), url,
+        out.append(make(f, clean(re.sub(r"(?i)\s+en\s+madrid\b.*$|\s+en\s+(?:mazo|bee week|sound isidro)$", "", e["name"])), url,
                         sala=clean(lugar.get("name")), ciudad=mu, hora=hora, entradas=url,
                         precio=f"{cent / 100:.2f} €".replace(".", ",") if cent else None))
     return out
 
 
+# cada página trae solo los 22 próximos: además de la general se leen las de estos géneros, que enlaza ella misma y que
+# llegan meses más allá (y dan el estilo). "Cargar más" va por otra vía y no se usa.
+DICE_GENEROS = ("rock", "indie", "indierock", "indiepop", "pop", "alternative", "punk", "postpunk", "metal", "hardcore",
+                "garagerock", "jazz", "blues", "country", "folk", "americana", "soul", "funk", "hiphop", "flamenco")
+
+
 def dice(ctx: Ctx):
-    yield from dice_parse(ctx.get(DICE), DICE, ctx.today)
+    html = ctx.get(DICE)
+    vistos = set()
+    generales = dice_parse(html, DICE, ctx.today)
+    enlaces = {f["id"].split(":")[-1]: f for f in _next_data(html).get("secondaryFilters") or []
+               if f.get("id") and f.get("activateLink")}
+    por_url: dict[str, list] = {}
+    for g in DICE_GENEROS:
+        f = enlaces.get(g)
+        if not f:
+            continue
+        url = urljoin(DICE, f["activateLink"])
+        try:
+            for e in dice_parse(ctx.get(url), url, ctx.today):
+                por_url.setdefault(e.url, [e, []])[1].append(f.get("name") or g)
+        except TiempoAgotado:
+            raise
+        except Exception as ex:  # noqa: BLE001 - un género caído no tumba los demás
+            ctx.errors.append(f"{url}: {type(ex).__name__}")
+    for e in generales + [x for x, _ in por_url.values()]:
+        if e.url not in vistos:
+            vistos.add(e.url)
+            e.estilo = ", ".join(por_url[e.url][1][:3]) if e.url in por_url else None
+            yield e
 
 
 # ------------------------------------------------------------------ Café Libertad 8

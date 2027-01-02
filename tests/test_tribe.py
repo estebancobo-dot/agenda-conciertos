@@ -95,21 +95,6 @@ def test_estilo_entre_parentesis_y_tras_punto():
     assert out[0].precio == "10-12 €"
 
 
-def test_ticketandroll():
-    import json
-    from scraper.sources.salas import ticketandroll_parse
-    def ld(nombre, inicio):
-        return {"@context": "https://schema.org", "@type": "MusicEvent", "name": nombre, "startDate": inicio,
-                "url": "https://ticketandroll.com/evento/x", "location": {"@type": "Place", "name": "Jazzville"}}
-    html = "".join(f'<script type="application/ld+json">{json.dumps(x)}</script>' for x in [
-        ld("JAVIER MACARRO EN JAZZVILLE", "2026-10-10T13:00"), ld("La del Pirata Cojo", "2026-10-03T21:00"),
-        ld("THE VELVET HANDS en Hangar 48", "2026-10-14T21:00"), ld("Viejo", "2026-09-01T21:00")])
-    out = ticketandroll_parse(html, "https://ticketandroll.com/local/jazzville", HOY, "Jazzville")
-    assert [(r.artista, r.hora, r.sala) for r in out] == [("JAVIER MACARRO", "13:00", "Jazzville"),
-                                                          ("La del Pirata Cojo", "21:00", "Jazzville"),
-                                                          ("THE VELVET HANDS en Hangar 48", "21:00", "Jazzville")]
-
-
 def test_eslava():
     from scraper.sources.salas import eslava_parse
     def item(fecha, titulo, href):
@@ -124,17 +109,19 @@ def test_eslava():
 
 def test_vistalegre():
     from scraper.sources.salas import vistalegre_parse
-    def item(titulo, href, d, m, y):
-        return f"""<div class="event-carousel-item event-item"><div class="event-item"><a href="{href}" title="{titulo}">
-          <img src="data:x" data-lazy-src="https://www.palaciovistalegre.com/p.jpg"><div class="event-date-block">
-          <div class="day">{d}</div><div class="month">{m}</div><div class="year">{y}</div></div></a></div></div>"""
-    html = (item("John Pollón &#8211; La Gira Láctea &#8211; Tour 2026", "https://pv/event/jp/", 31, "Oct", 2026)
-            + item("Simple Plan «Bigger Than You Think! Europe Tour 2026»", "https://pv/event/sp/", 27, "Oct", 2026)
-            + item("Los Kjarkas", "https://pv/event/k/", 15, "Oct", 2026) + item("Los Kjarkas", "https://pv/event/k/", 15, "Oct", 2026))
-    out = vistalegre_parse(html, "https://www.palaciovistalegre.com/", HOY)
-    assert [(r.fecha.isoformat(), r.artista) for r in out] == [("2026-10-31", "John Pollón"), ("2026-10-27", "Simple Plan"),
-                                                              ("2026-10-15", "Los Kjarkas")]
-    assert out[0].imagen == "https://www.palaciovistalegre.com/p.jpg"
+
+    def item(titulo, inicio, lugar="Arena"):
+        return {"title": titulo, "start_date": inicio, "url": "https://pv/event/x/", "venue": {"venue": lugar},
+                "categories": [{"name": "2026"}]}
+    out = vistalegre_parse({"events": [
+        item("John Pollón &#8211; La Gira Láctea &#8211; Tour 2026", "2026-10-31 21:00:00"),
+        item("Simple Plan «Bigger Than You Think! Europe Tour 2026»", "2026-10-27 00:00:00"),
+        item("Texas &#8217;30th Anniversary of White On Blonde + The Hits&#8217;", "2026-10-28 21:30:00", "Sala BlackBox"),
+        item("Freestyle Master Series (FMS)", "2026-10-29 19:30:00")]}, HOY, HOR)
+    assert [(r.fecha.isoformat(), r.hora, r.artista, r.estilo) for r in out] == [
+        ("2026-10-31", "21:00", "John Pollón", None), ("2026-10-27", None, "Simple Plan", None),
+        ("2026-10-28", "21:30", "Texas", None)]
+    assert out[2].sala == "Palacio Vistalegre (Sala BlackBox)"
 
 
 def test_revi_sala_de_cada_evento():

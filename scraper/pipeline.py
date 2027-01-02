@@ -24,7 +24,7 @@ from .merge import (Item, agrupar, artistas_coinciden, coinciden_flexible, const
                     hacer_id, marcar_conflictos_cartel, nombres_rec, recalcular_categorias, recalcular_estado,
                     separar_ciclo)
 from .model import RawEvent, Source
-from .normalize import (DATA, canon_sala, clean, load_json, misma_sala, municipio, norm, parecido_flexible,
+from .normalize import (DATA, MESES_ES, canon_sala, clean, load_json, misma_sala, municipio, norm, parecido_flexible,
                         sala_municipio, tiene_mojibake)
 from .registry import FUENTES, NO_USAR, SIN_AGENDA_LEGIBLE
 from .sources.base import Ctx, TiempoAgotado
@@ -102,6 +102,7 @@ def leer_fuente(src: Source, fetcher: Fetcher, hoy: date, horizonte: date, estad
     res["paginas"] = ctx.pages
     res["brutos"] = len(evs)
     res["campos"] = campos_leidos(evs)
+    res["mes_vacio"] = mes_vacio(evs, hoy)
     res["segundos"] = round(time.monotonic() - t0, 1)
     try:
         res["robots"] = fetcher.robots_status(src.url)
@@ -727,7 +728,57 @@ def _anio_mal_deducido(p: dict) -> bool:
             and (p.get("primera_vez_visto") or "") < "2027-01-02")
 
 
-def conciliar(recs: list[dict], anteriores: list[dict], hoy: date, resultados: dict, fuentes: dict[str, Source]):
+def quitar_anio_contradicho(eventos: dict, fuentes: dict[str, Source], recordados: dict, hoy: date) -> list[str]:
+    """Quita lo que una agenda anuncia justo un año antes que la web de la propia sala (André Rieu en el Movistar Arena:
+    conciertos.club, el 20/1/2027; la sala, el 20/1/2028). `recordados` (en estado.json) guarda lo ya comprobado, para
+    las pasadas que no leen la web de la sala. Devuelve lo quitado."""
+    por_clave: dict[tuple, list] = {}
+    for sid, evs in eventos.items():
+        if sid in fuentes and fuentes[sid].tipo == "sala":
+            for e in evs:
+                if e.sala:
+                    por_clave.setdefault((e.fecha, canon_sala(e.sala)), []).append(e.artista)
+    for k in [k for k in recordados if k[:10] < hoy.isoformat()]:
+        recordados.pop(k)
+    quitados = []
+    for sid, evs in eventos.items():
+        if sid not in fuentes or fuentes[sid].tipo == "sala":
+            continue
+        quedan = []
+        for e in evs:
+            clave = f"{e.fecha.isoformat()}|{canon_sala(e.sala or '')}|{norm(e.artista)}"
+            try:
+                luego = e.fecha.replace(year=e.fecha.year + 1)
+            except ValueError:   # 29 de febrero
+                luego = None
+            sala = canon_sala(e.sala or "")
+            if clave not in recordados and sala and luego and \
+                    any(artistas_coinciden([e.artista], [a]) for a in por_clave.get((luego, sala), [])) and \
+                    not any(artistas_coinciden([e.artista], [a]) for a in por_clave.get((e.fecha, sala), [])):
+                recordados[clave] = hoy.isoformat()
+            if clave in recordados:
+                quitados.append(f"{clave} ({sid})")
+            else:
+                quedan.append(e)
+        eventos[sid] = quedan
+    if quitados:
+        log.info("Un año antes que en la web de la sala (fuera): %s", "; ".join(quitados))
+    return quitados
+
+
+def mes_vacio(evs: list, hoy: date, minimo: int = 10) -> str | None:
+    """El mes sin ningún concierto entre dos meses con muchos: no es la programación, es que no se está leyendo esa
+    página (Conciertos por Madrid, marzo de 2027: 46 en febrero, 0 en marzo y 62 en abril, y nadie lo notó)."""
+    por_mes = Counter((e.fecha.year * 12 + e.fecha.month - 1) for e in evs if e.fecha >= hoy)
+    for m in range(hoy.year * 12 + hoy.month, max(por_mes, default=0)):
+        if not por_mes.get(m) and por_mes.get(m - 1, 0) >= minimo and por_mes.get(m + 1, 0) >= minimo:
+            return (f"no da ningún concierto de {MESES_ES[m % 12]} de {m // 12} y sí muchos de los meses de al lado "
+                    f"({por_mes[m - 1]} y {por_mes[m + 1]}): esa página no se está leyendo")
+    return None
+
+
+def conciliar(recs: list[dict], anteriores: list[dict], hoy: date, resultados: dict, fuentes: dict[str, Source],
+              anio_contradicho: dict | None = None):
     """Asigna ids estables, fechas de primera/última vez y marca 'posiblemente cancelado'."""
     hoy_s = hoy.isoformat()
     prev_por_fecha: dict[str, list[dict]] = {}
@@ -767,7 +818,8 @@ def conciliar(recs: list[dict], anteriores: list[dict], hoy: date, resultados: d
             continue
         if MOJIBAKE.search(p["artista"]):
             continue  # nombre mal descodificado en una lectura anterior ("Brujer├Ła"): no es un concierto aparte
-        if _anio_mal_deducido(p):
+        if _anio_mal_deducido(p) or \
+                f"{p['fecha']}|{canon_sala(p['sala'] or '')}|{norm(p['artista'])}" in (anio_contradicho or {}):
             continue  # nunca existió en esa fecha: ni se arrastra ni pasa al histórico
         if p["fecha"] < hoy_s:
             arrastrados.append(p)  # ya pasó: se conserva como histórico del mes
@@ -1255,6 +1307,8 @@ def informe_fuentes(fuentes: list[Source], resultados: dict, recs: list[dict], a
             fallos[s.id] = fallos.get(s.id, 0) + 1
         elif res and not res.get("no_leida"):
             fallos.pop(s.id, None)
+        if not aviso and res.get("funciono") and not res.get("no_leida"):
+            aviso = res.get("mes_vacio")
         metricas = metricas_fuente(s, mios, grupo)
         salud = salud_fuente(historial.setdefault("_dias", {}).setdefault(s.id, {}), res, len(mios), hoy)
         out.append({**s.meta(), "funciono": res.get("funciono", False), "estado": res.get("estado", "no ejecutada"),
@@ -1418,6 +1472,7 @@ def ejecutar(hoy: date | None = None, solo: list[str] | None = None, fetcher: Fe
     cache_fuentes = _read(CACHE_FUENTES, {})
     completar_con_cache(FUENTES, eventos, resultados, hoy, horizonte, cache_fuentes, no_leidas)
     por_id = {s.id: s for s in FUENTES}
+    anio_mal = quitar_anio_contradicho(eventos, por_id, estado.setdefault("anio_contradicho", {}), hoy)
     items = [Item(e, por_id[sid]) for sid, evs in eventos.items() if sid in por_id for e in evs]
     items, fuera = preparar(items, hoy, horizonte)
     recs = unificar(items)
@@ -1428,7 +1483,7 @@ def ejecutar(hoy: date | None = None, solo: list[str] | None = None, fetcher: Fe
     estado["acierto_hora"] = acierto_hora
     log.info("Horas resueltas por acierto medido: %d", resolver_horas(recs, acierto_hora, {s.nombre: s.id for s in FUENTES}))
     antes_cambios = foto_cambios(anteriores)  # antes de conciliar, que actualiza los anteriores
-    recs = conciliar(recs, anteriores, hoy, resultados, {s.id: s for s in FUENTES})
+    recs = conciliar(recs, anteriores, hoy, resultados, {s.id: s for s in FUENTES}, estado["anio_contradicho"])
     correcciones = load_json("correcciones.json")["correcciones"]
     recs, res_corr = aplicar_correcciones(recs, correcciones, hoy.isoformat())
     grupo = {s.id: s.grupo for s in FUENTES}
@@ -1524,6 +1579,7 @@ def ejecutar(hoy: date | None = None, solo: list[str] | None = None, fetcher: Fe
         "salas_sin_fuente": salas_sin_fuente(recs, hoy),
         "salas_alias_propuestas": posibles_alias_salas(recs, hoy.isoformat()),
         "no_usar": NO_USAR,
+        "anio_contradicho": anio_mal,
         "correcciones": res_corr,
         "musicbrainz": mb_stats,
         "artistas": art_stats,

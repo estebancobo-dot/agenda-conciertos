@@ -247,8 +247,15 @@ def salirmadrid_parse(html: str, page_url: str, today: date) -> list:
 
 
 def salirmadrid(ctx: Ctx):
-    for url in SALIR:
+    for base in SALIR:
         try:
-            yield from salirmadrid_parse(ctx.get(url), url, ctx.today)
+            url = base
+            for n in range(1, 11):   # de 20 en 20: la segunda página es …/20, la tercera …/40
+                html = ctx.get(url)
+                yield from salirmadrid_parse(html, url, ctx.today)
+                sig = f"{base}/{20 * n}"
+                if f'href="{sig}"' not in html:
+                    break
+                url = sig
         except Exception as ex:  # noqa: BLE001 - una página caída no tumba la otra
-            ctx.errors.append(f"{url}: {type(ex).__name__}: {str(ex)[:120]}")
+            ctx.errors.append(f"{base}: {type(ex).__name__}: {str(ex)[:120]}")

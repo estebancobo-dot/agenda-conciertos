@@ -100,11 +100,42 @@ def cpm_parse(html: str, page_url: str, today: date) -> list:
     return out
 
 
+def cpm_tarjetas(html: str, page_url: str, today: date) -> list:
+    """Las tarjetas de la misma página ("ROYAL BLOOD · 09 MAR 2027 · LA RIVIERA"): enlace con artista, fecha y sala."""
+    out = []
+    for f in soup_of(html).select("a[href*='/conciertos/'] [class$=-fecha]"):
+        a = f.find_parent("a")
+        nombre, sala = text(a.select_one("[class$=-artista]")), text(a.select_one("[class$=-sala]"))
+        fecha = parse_fecha_texto(text(f), today) if re.match(r"\d{1,2} \w{3} \d{4}$", text(f)) else None
+        if not fecha or not nombre:
+            continue
+        if re.search(r"(?i)^otro|exterior", sala):
+            sala = ""
+        out.append(make(fecha, nombre, a["href"], sala=sala, ciudad="Madrid"))
+    return out
+
+
 def conciertospormadrid(ctx: Ctx):
+    """Una página por mes. La dirección sale del menú de la propia web: no todas siguen el mismo patrón (marzo está en
+    /conciertos-en-madrid-marzo/; la otra dirección existe, pero sin la lista del mes)."""
+    vistos, menu = set(), {}
     for y, m in months_in_window(ctx.today, ctx.horizon):
-        url = CPM.format(mes=MESES_ES[m - 1])
-        for e in cpm_parse(ctx.get(url), url, ctx.today):
-            if e.fecha.month == m:
+        mes = MESES_ES[m - 1]
+        url = menu.get(mes) or CPM.format(mes=mes)
+        html = ctx.get(url)
+        if not menu:
+            menu = {k: u for u, k in re.findall(
+                r'href="(https://conciertospormadrid\.com/conciertos-(?:en-)?madrid-([a-z]+)/)"', html) if k in MESES_ES}
+            if menu.get(mes, url) != url:
+                url = menu[mes]
+                html = ctx.get(url)
+        lista = [e for e in cpm_parse(html, url, ctx.today) if (e.fecha.year, e.fecha.month) == (y, m)]
+        if not lista and (y * 12 + m) - (ctx.today.year * 12 + ctx.today.month) <= 3:   # agosto sí puede venir vacío
+            ctx.errors.append(f"{url}: sin lista del mes")
+        for e in lista + cpm_tarjetas(html, url, ctx.today):
+            k = (e.fecha, e.artista.lower())
+            if k not in vistos and ctx.in_window(e.fecha):
+                vistos.add(k)
                 yield e
 
 
@@ -416,7 +447,8 @@ def rockandblog_parse(html: str, page_url: str, today: date) -> list:
     out = []
     for ev in jsonld_events(soup_of(html)):
         r = ld_to_raw(ev, today, page_url)
-        if r:
+        # "Inverfest 2027": el ciclo en vez de quien toca (los nombres los da la web del Inverfest)
+        if r and not re.match(r"(?i)inverfest(\s+20\d\d)?$", r.artista):
             out.append(r)
     return out
 

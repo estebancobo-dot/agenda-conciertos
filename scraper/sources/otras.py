@@ -347,10 +347,35 @@ def lhb(ctx: Ctx):
 
 
 # ------------------------------------------------------------------ Big Mama Ballroom (página de blues)
+BIGMAMA = ("https://bigmamaballroom.com/", "https://bigmamaballroom.com/conciertos-blues/")
+
+
+def bigmama_parse(html: str, page_url: str, today: date) -> list:
+    """Calendario de la portada (Modern Events Calendar): cada pase con su fecha en la dirección (?occurrence=…) y su
+    hora. En los ciclos ("Big Martes en vivo!") el grupo solo está en la dirección: …/big-martes-en-vivo-mad-bop/."""
+    out = []
+    for a in soup_of(html).select("article.mec-event-article[data-href]"):
+        m = re.search(r"/eventos/([^/?]+)/\?occurrence=(20\d\d-\d\d-\d\d)", a["data-href"])
+        titulo = text(a.select_one(".mec-event-title"))
+        f = parse_fecha_texto(m.group(2), today) if m else None
+        if not f or f < today or not titulo:
+            continue
+        ciclo = re.match(r"(.+?) en vivo\W*$", titulo, re.I)
+        grupo = m.group(1).split("en-vivo-", 1)[1] if ciclo and "en-vivo-" in m.group(1) else ""
+        out.append(make(f, grupo.replace("-", " ").title() or titulo, a["data-href"], sala="Big Mama Ballroom",
+                        ciudad="Madrid", hora=parse_hora(text(a.select_one(".mec-event-time"))),
+                        estilo="Blues" if "conciertos-blues" in page_url else None,
+                        nota=f"Ciclo: {ciclo.group(1)}" if grupo else None))
+    return out
+
+
 def bigmama(ctx: Ctx):
-    url = "https://bigmamaballroom.com/conciertos-blues/"
-    yield from secuencia(ctx.get(url), url, ctx.today, orden="despues", sala="Big Mama Ballroom",
-                         estilo_fijo="Blues (página de conciertos de blues de la sala)")
+    vistos = {}
+    for url in reversed(BIGMAMA):   # primero la de blues, que da el estilo
+        for e in bigmama_parse(ctx.get(url), url, ctx.today):
+            if e.url not in vistos:
+                vistos[e.url] = e
+                yield e
 
 
 # ------------------------------------------------------------------ Mutick / The Flying Pig (MomentaZos)
@@ -361,6 +386,8 @@ def mutick_evento_parse(html: str, url: str, today: date) -> list:
         nombre = clean(ev.get("name"))
         nombre = re.sub(r"(?i)^(entradas\s+)?(momentazos:\s*)", "", nombre)
         nombre = re.sub(r"(?i)\s+en\s+(madrid|leganés|leganes|alcal[aá].*|[A-Z][a-z]+)\s*(20\d\d)?$", "", nombre)
+        if re.match(r"(?i)(entradas\s+)?(mejores\s+)?conciertos en\b", nombre):
+            continue   # "Entradas Mejores conciertos en Madrid Barcelona…": página de promoción, no un concierto
         ev["name"] = nombre
         ev["performer"] = None
         r = ld_to_raw(ev, today, url)

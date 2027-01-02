@@ -11,7 +11,7 @@ import re
 from datetime import date, timedelta
 from urllib.parse import urljoin
 
-from ..normalize import MESES, clean, parse_fecha_texto, parse_hora
+from ..normalize import MESES, clean, municipio, parse_fecha_texto, parse_hora
 from .base import Ctx, TiempoAgotado, jsonld_events, ld_to_raw, make, soup_of, text
 
 DIAS = r"(?:lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo|lun|mar|mi[eé]|jue|vie|s[aá]b|dom|monday|" \
@@ -476,11 +476,61 @@ def movistar_programa(html: str, page_url: str, today: date) -> list:
         lugar = text(ev.select_one(".event-card__location"))
         compra = ev.select_one('a[data-action="buy"][href^=http]')
         gira = clean(text(ev.select_one(".event-card__heading p")))
+        mj = re.match(r"(y\s+[^-–]+?)(?:\s+[-–]\s+(.*))?$", gira)   # "Chino" + "y Nacho - En concierto"
+        if mj:
+            nombre, gira = f"{nombre} {mj.group(1)}", mj.group(2) or ""
         out.append(make(f, nombre, urljoin(page_url, h["href"]) if h.get("href") else page_url,
                         sala="La Sala del Movistar Arena" if re.search(r"(?i)\bla sala\b", lugar) else "Movistar Arena",
                         ciudad="Madrid", hora=hora, entradas=compra["href"] if compra else None,
                         nota=f"Gira: {gira}" if gira else None))
     return out
+
+
+def movistar_varias(html: str, page_url: str) -> list[str]:
+    """Fichas de los que tocan varias noches seguidas: su tarjeta solo dice "del 19 al 20 de ene." (sin <time> con la
+    fecha), así que los días se leen en la ficha."""
+    out = []
+    for ev in soup_of(html).select("article.event-card"):
+        h = ev.select_one("h3 a[href*='/evento/']")
+        if h and not ev.select_one("time[datetime*='-']"):
+            out.append(urljoin(page_url, h["href"]))
+    return list(dict.fromkeys(out))
+
+
+def movistar_ficha(html: str, page_url: str, today: date) -> list:
+    """Cada sesión tiene su dirección: …/evento/muse-the-wow-signal-europa-tour/19-1-2027/20:30."""
+    s = soup_of(html)
+    nombre = re.split(r"\s+[-–]\s+|[-–]\s", text(s.select_one("h1")))[0]
+    slug = re.escape(page_url.rstrip("/").split("/evento/")[-1].split("/")[0])
+    lugar = text(s.select_one("[class*=location]"))
+    out = []
+    for d, m, a, h in sorted(set(re.findall(rf"/evento/{slug}/(\d{{1,2}})-(\d{{1,2}})-(20\d\d)/(\d\d:\d\d)", html))):
+        f = date(int(a), int(m), int(d))
+        if nombre and f >= today:
+            out.append(make(f, clean(nombre), page_url, ciudad="Madrid", hora=h if h != "00:00" else None,
+                            sala="La Sala del Movistar Arena" if re.search(r"(?i)\bla sala\b", lugar)
+                            else "Movistar Arena"))
+    return out
+
+
+def movistar(ctx: Ctx):
+    html = ctx.get(MOVISTAR)
+    vistos = set()
+    for e in movistar_programa(html, MOVISTAR, ctx.today):
+        vistos.add((e.fecha, e.artista.lower()))
+        yield e
+    for url in movistar_varias(html, MOVISTAR):
+        try:
+            sesiones = movistar_ficha(ctx.get(url), url, ctx.today)
+        except TiempoAgotado:
+            raise
+        except Exception as ex:  # noqa: BLE001 - una ficha caída no tumba la programación
+            ctx.errors.append(f"{url}: {type(ex).__name__}")
+            continue
+        for e in sesiones:
+            if (e.fecha, e.artista.lower()) not in vistos:
+                vistos.add((e.fecha, e.artista.lower()))
+                yield e
 
 
 # ------------------------------------------------------------------ Siroco
@@ -713,34 +763,190 @@ def eslava_parse(html: str, page_url: str, today: date) -> list:
 
 
 # ------------------------------------------------------------------ Palacio Vistalegre
-# Carrusel de eventos: el enlace con el título (atributo title) y la fecha en bloques (día, mes en inglés abreviado,
-# año). El nombre de la gira no es parte del artista: "John Pollón – La Gira Láctea – Tour 2026", "Simple Plan
-# «Bigger Than You Think! Europe Tour 2026»".
-_GIRA = re.compile(r"\s*(?:[–—-]\s+.*\b(?:tour|gira)\b.*|«[^»]*»|\"[^\"]*\b(?:tour|gira)\b[^\"]*\")\s*$", re.I)
+# The Events Calendar: da la hora y todos los conciertos (el carrusel de la portada, leído hasta el 2-1-2027, no daba
+# la hora y se dejaba los del mes en curso). El nombre de la gira no es parte del artista: "John Pollón – La Gira
+# Láctea – Tour 2026", "Simple Plan «Bigger Than You Think! Europe Tour 2026»", "Leire Martínez – La noche de…".
+_GIRA = re.compile(r"\s*(?:[–—-]\s+.*|[·‘’'«“\"]\s*(?:.*\b(?:tour|gira|anniversary)\b.*|[^»]*»))\s*$", re.I)
+_VISTALEGRE_NO = r"(?i)freestyle master series"   # competición de improvisación, no un concierto
 
 
-def vistalegre_parse(html: str, page_url: str, today: date) -> list:
-    out, vistos = [], set()
-    for it in soup_of(html).select(".event-item"):
-        a = it.select_one("a[title][href]")
-        bloque = it.select_one(".event-date-block")
-        if not a or not bloque or a["href"] in vistos:
-            continue
-        dia, mes, anyo = (bloque.select_one(f".{k}") for k in ("day", "month", "year"))
-        m = {k[:3]: v for k, v in _MESES_EN.items()}.get(text(mes).strip().lower()[:3]) if mes else None
-        try:
-            f = date(int(text(anyo)), m, int(text(dia))) if m and dia and anyo else None
-        except ValueError:
-            f = None
-        titulo = clean(_GIRA.sub("", html_lib.unescape(a["title"])))
-        if not f or f < today or not titulo:
-            continue
-        vistos.add(a["href"])
-        img = it.find("img")
-        imagen = (img.get("data-lazy-src") or img.get("src")) if img else None
-        out.append(make(f, titulo, a["href"], sala="Palacio Vistalegre", ciudad="Madrid",
-                        imagen=imagen if imagen and imagen.startswith("http") else None))
+def vistalegre(ctx: Ctx):
+    url = "https://www.palaciovistalegre.com/"
+    for pagina in range(1, 11):
+        datos = json.loads(ctx.get(f"{url}{TRIBE_API}?per_page=50&page={pagina}&start_date={ctx.today.isoformat()}"
+                                   f"&end_date={ctx.horizon.isoformat()}"))
+        yield from vistalegre_parse(datos, ctx.today, ctx.horizon)
+        if pagina >= int(datos.get("total_pages") or 1):
+            break
+
+
+def vistalegre_parse(datos: dict, hoy: date, horizonte: date) -> list:
+    evs = []
+    for e in datos.get("events") or []:
+        titulo = clean(html_lib.unescape(str(e.get("title") or "")))
+        evs.append(dict(e, title=clean(_GIRA.sub("", titulo)) or titulo, categories=[]))   # su categoría es el año
+    out = tribe_parse({"events": evs}, _sala_vistalegre, "Madrid", hoy, horizonte, fuera=_VISTALEGRE_NO)
+    for e in out:
+        if e.hora == "00:00":   # medianoche: es su manera de dejarla sin poner
+            e.hora = None
     return out
+
+
+def _sala_vistalegre(e: dict) -> str:
+    v = e.get("venue") or {}
+    nombre = v.get("venue", "") if isinstance(v, dict) else ""
+    return "Palacio Vistalegre (Sala BlackBox)" if "black" in nombre.lower() else "Palacio Vistalegre"
+
+
+# ------------------------------------------------------------------ Sala Changó
+def chango_parse(html: str, page_url: str, today: date) -> list:
+    """Una tarjeta por concierto: nombre, "22 enero 2027" y la hora. La misma página trae debajo los pasados."""
+    out = []
+    for art in soup_of(html).select("article"):
+        h = art.select_one("h3 a[href], h2 a[href]")
+        ps = [text(p) for p in art.select("p")]
+        f = next((x for x in (parse_fecha_texto(p, today) for p in ps if re.search(r"\b20\d\d$", p)) if x), None)
+        if h is None or f is None or f < today or re.search(r"(?i)\bcancelad[oa]\b", text(art)):
+            continue
+        img, compra = art.find("img"), art.select_one("a.btn[href^=http]")
+        out.append(make(f, text(h), urljoin(page_url, h["href"]), sala="Sala Changó", ciudad="Madrid",
+                        hora=next((p for p in ps if re.fullmatch(r"\d{2}:\d{2}", p)), None),
+                        entradas=compra["href"] if compra else None,
+                        imagen=urljoin(page_url, img["src"]) if img and img.get("src") and ".svg" not in img["src"]
+                        else None))
+    return out
+
+
+# ------------------------------------------------------------------ Independance Club
+# Tienda Shopify: su catálogo entero en JSON. La colección "conciertos" no trae los conciertos tributo de las tardes
+# ("TARDEO BRITPOP + OASIS (CONCIERTO TRIBUTO) - SÁBADO 30 ENERO DE 18H A 23:30H"); las fiestas, fuera.
+INDEPENDANCE = "https://independanceclub.com/collections/"
+_INDE_TRIBUTO = re.compile(r"(?i)\(?\bconcierto\s+(tributo|homenaje)\b[^)]*\)?")
+_INDE_DIA = re.compile(r"(?i)\s*-\s*(?:lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)\s+(\d{1,2})\s+(?:de\s+)?"
+                       r"([a-z]+)(?:\s+de\s+(20\d\d))?(.*)$")
+
+
+def independance_parse(raw: str, page_url: str, today: date, todos: bool) -> list:
+    """`todos`: la colección de conciertos; si no (el catálogo entero), solo los que dicen "concierto tributo"."""
+    out = []
+    for p in json.loads(raw).get("products") or []:
+        t = clean(p.get("title"))
+        m, trib = _INDE_DIA.search(t), _INDE_TRIBUTO.search(t)
+        if not m or not (todos or trib):
+            continue
+        f = parse_fecha_texto(f"{m.group(1)} de {m.group(2)} {m.group(3) or ''}", today)
+        if not f or f < today:
+            continue
+        nombre = re.split(r"(?i)\s+-\s+(?=.*\btour\b)", t[: m.start()])[0]
+        if trib:
+            nombre = clean(t[: trib.start()]).strip(" -")
+            partes = re.split(r"\s+[+-]\s+", nombre)
+            if re.match(r"(?i)tardeo\b", partes[0]):
+                partes = partes[1:]
+            nombre = f"Concierto {trib.group(1).lower()} a {', '.join(partes)}" if partes else t[: m.start()]
+        h = re.search(r"(?i)a las (\d{1,2})(?:[:.](\d{2}))?\s*h", m.group(4))
+        img = (p.get("images") or [{}])[0].get("src")
+        out.append(make(f, nombre, f"https://independanceclub.com/products/{p.get('handle')}", split=not trib,
+                        sala="Independance Club", ciudad="Madrid", imagen=img,
+                        hora=f"{int(h.group(1)):02d}:{h.group(2) or '00'}" if h else None))
+    return out
+
+
+def independance(ctx: Ctx):
+    vistos = set()
+    for col in ("conciertos", "all"):
+        url = f"{INDEPENDANCE}{col}/products.json?limit=250"
+        for e in independance_parse(ctx.get(url), url, ctx.today, col == "conciertos"):
+            if e.url not in vistos:
+                vistos.add(e.url)
+                yield e
+
+
+# ------------------------------------------------------------------ Live Las Ventas
+# Su web pinta los eventos con JavaScript, pero los datos están en la API pública de WordPress (su robots.txt lo
+# permite todo). Entre lo que llama "Concierto" hay fiestas de tarde con DJ: fuera.
+LIVELASVENTAS = "https://www.livelasventas.com/wp-json/wp/v2/evento?per_page=100"
+_LLV_NO = re.compile(r"(?i)\bclub\b|\bremember\b|\bdj\b|unreleased|fiesta|festej|tardeo")
+
+
+def livelasventas_parse(raw: str, page_url: str, today: date) -> list:
+    out = []
+    for e in json.loads(raw):
+        m = e.get("meta") or {}
+        nombre = clean(html_lib.unescape((e.get("title") or {}).get("rendered") or ""))
+        f = parse_fecha_texto(str(m.get("event_date") or ""), today)
+        if not f or f < today or not nombre or _LLV_NO.search(nombre) or \
+                not re.match(r"(?i)concierto|festival|$", str(m.get("event_category") or "")):
+            continue
+        img = m.get("event_poster_url") or m.get("event_image_url")
+        compra = str(m.get("event_ticket_url") or "")
+        out.append(make(f, nombre, e.get("link") or page_url, sala="Live Las Ventas", ciudad="Madrid",
+                        hora=parse_hora(str(m.get("event_time") or "")), imagen=urljoin(page_url, img) if img else None,
+                        entradas=compra if compra.startswith("http") else None))
+    return out
+
+
+# ------------------------------------------------------------------ Condeduque
+# Centro de cultura del Ayuntamiento: música, teatro, cine, exposiciones… Solo la disciplina Música. El listado da la
+# fecha en texto ("Jueves 21 (¡nueva fecha!) y viernes 22 de enero 2027"); la hora y el estilo están en cada ficha.
+CONDEDUQUE = "https://www.condeduquemadrid.es/programacion"
+
+
+def condeduque_fechas(t: str) -> list[date]:
+    """Todos los días de la frase. Un rango ("Del 18 de noviembre al 31 de enero") o un mes sin día no dan fecha."""
+    t = re.sub(r"\([^)]*\)", " ", clean(t).lower())
+    if re.match(r"(del|desde|hasta)\b", t):
+        return []
+    anio = re.search(r"\b(20\d\d)\b", t)
+    out = []
+    if anio:
+        for dias, mes in re.findall(r"((?:\b\d{1,2}\b[^\d]*?)+?)\s+de\s+([a-z]+)", t):
+            if mes in MESES:
+                for d in re.findall(r"\b\d{1,2}\b", dias):
+                    try:
+                        out.append(date(int(anio.group(1)), MESES[mes], int(d)))
+                    except ValueError:
+                        pass
+    return out
+
+
+def condeduque_parse(html: str, page_url: str, today: date) -> list[dict]:
+    out = []
+    for n in soup_of(html).select(".type--musica.node--view-mode-teaser"):
+        a = n.select_one("h2 a[href]")
+        fechas = [f for f in condeduque_fechas(text(n.select_one(".field--name-field-friendly-date"))) if f >= today]
+        if a and fechas:
+            img = n.find("img")
+            out.append({"fechas": fechas, "url": urljoin(page_url, a["href"]),
+                        "nombre": clean(re.sub(r",\s*nuevo disco$|\s*«[^»]*»\s*$", "", text(a))),
+                        "imagen": urljoin(page_url, img["src"]) if img and img.get("src") else None})
+    return out
+
+
+def condeduque_ficha(html: str) -> dict:
+    s = soup_of(html)
+    pr = re.sub(r"(?i)^precio\s*", "", text(s.select_one(".field--name-field-price-text")))
+    h = re.search(r"(\d{1,2})(?:[.:](\d{2}))?\s*h", text(s.select_one(".field--name-field-timetable")))
+    est = re.search(r"\bESTILO\s*\|\s*([^|]{3,60})", s.get_text("|", strip=True))
+    return {"hora": f"{int(h.group(1)):02d}:{h.group(2) or '00'}" if h else None,
+            "precio": pr.replace(" euros", " €") if re.search(r"\d+ euros?$", pr) else None,
+            "estilo": clean(est.group(1)) if est else None}
+
+
+def condeduque(ctx: Ctx):
+    for c in condeduque_parse(ctx.get(CONDEDUQUE), CONDEDUQUE, ctx.today):
+        if not any(ctx.in_window(f) for f in c["fechas"]):
+            continue
+        try:
+            d = condeduque_ficha(ctx.get(c["url"]))
+        except TiempoAgotado:
+            raise
+        except Exception as e:  # noqa: BLE001 - sin la ficha falta la hora, no el concierto
+            ctx.errors.append(f"{c['url']}: {type(e).__name__}")
+            d = {}
+        for f in c["fechas"]:
+            yield make(f, c["nombre"], c["url"], sala="Centro Cultural Conde Duque", ciudad="Madrid", imagen=c["imagen"],
+                       **d)
 
 
 # ------------------------------------------------------------------ Café Central (jazz)
@@ -913,45 +1119,97 @@ def _tribe(base: str, sala, ciudad: str = "Madrid", solo: str | None = None, fue
     return run
 
 
-# ------------------------------------------------------------------ TicketAndRoll (páginas de sala)
-# Ticketera de salas pequeñas. Sus páginas de cada local traen los próximos conciertos en JSON-LD (fecha y hora, sala,
-# enlace e imagen). Sirve para salas sin web propia legible: Hangar 48 (tiene dos fichas), Rincón del Arte Nuevo y
-# Jazzville. "JAVIER MACARRO EN JAZZVILLE", "THE VELVET HANDS en Hangar 48": la sala no es parte del nombre.
-TICKETANDROLL = {
-    "https://ticketandroll.com/local/sala-hangar-48": "Hangar 48",
-    "https://ticketandroll.com/local/hangar-48": "Hangar 48",
-    "https://ticketandroll.com/local/el-rincon-del-arte-nuevo": "Rincón del Arte Nuevo",
-    "https://ticketandroll.com/local/jazzville": "Jazzville",
-}
+# ------------------------------------------------------------------ TicketAndRoll
+# Ticketera de salas pequeñas. Su listado general (/eventos, de 6 en 6 con ?eventos=N, por orden de fecha) trae cada
+# concierto en JSON-LD (fecha y hora, sala, municipio, precio) y en una tarjeta con la categoría y el enlace. Hasta el
+# 2-1-2027 se leían solo las páginas de tres salas, y de ellas solo los 6 primeros conciertos.
+TICKETANDROLL = "https://ticketandroll.com/eventos"
+_TAR_NO = re.compile(r"(?i)comedia|mon[oó]logo|poes[ií]a|teatro|clubbing|danza|cine|deporte")
+_TAR_SALAS = {"hangar 48": "Hangar 48", "el rincon del arte nuevo": "Rincón del Arte Nuevo",
+              "jazzville cafe": "Jazzville", "cien por cien": "Sala Cien por Cien",
+              "sala cien por cien": "Sala Cien por Cien", "hostel complutum": "Complutum Cabaret",
+              "ego events": "Sala Ego", "sala ego events": "Sala Ego", "the one beer": "The One Beer Factory",
+              "the one beer factory": "The One Beer Factory", "club ayala 120 by la caverna": "Club Ayala 120",
+              "sala ayala 120": "Club Ayala 120", "funhouse": "Fun House", "fun house": "Fun House",
+              "bellepop": "BellePop", "babel torrelodones": "Babel Torrelodones", "monkey rock": "Monkey Rock"}
+_TAR_RELLENO = re.compile(r"(?i)homenaje|\bnoche\b|versiones|ac[uú]stico\.|directo|incre[ií]ble|sesi[oó]n|\bbanda excep|"
+                          r"\bvs\b|#|¡|presentaci[oó]n|20\d\d|en concierto|^cl[aá]sicos|^una |jam de")
 
 
-def ticketandroll_parse(html: str, page_url: str, today: date, sala: str) -> list:
+def ticketandroll_nombre(titulo: str, lugar: str, grupos: list[str]) -> str:
+    """"THE VELVET HANDS en Hangar 48" → THE VELVET HANDS. Si el título no es el nombre de quien toca ("'LA CANTINA' en
+    Camping Osuna", "Una noche de Robe y Extremoduro · Mayéutica + Ama…"), los grupos que da la propia ficha."""
     from ..normalize import norm
-    out = []
-    ns = norm(sala)
-    for ev in jsonld_events(soup_of(html)):
-        r = ld_to_raw(ev, today, page_url, use_performers=False)
-        if not r or r.fecha < today:
+    t = clean(html_lib.unescape(titulo or ""))
+    t = re.sub(r"(?i)^concierto\s+(?:presentaci[oó]n\s+(?:del?\s+)?nuevo\s+disco\s+de\s+|de\s+)?(?!ben[eé]fico)", "", t)
+    nucleo = [w for w in norm(lugar).split() if w not in ("sala", "el", "la", "cafe", "club", "de", "the", "hostel", "by")]
+    # el corte: " en …", " - …", " | …", " · …" o " Sala …" seguido de la sala, de Madrid o de una fecha
+    for m in re.finditer(r"(?i)\s+(?:en|@)\s+|\s+[-–|·]\s*|\.\s+|\s+(?=sala\b)", t):
+        resto = norm(t[m.end():])
+        if m.start() and (re.match(r"(?:(?:la|el|los|club|cafe|sala)\s+)*(?:madrid|sala|camping|complutum|javille|juglar|"
+                                   r"san sebastian|concierto madrid|\d{1,2} de )\b", resto)
+                          or (nucleo and re.match(rf"(?:(?:la|el|the|club|cafe|sala)\s+)*{re.escape(nucleo[0])}\b", resto))):
+            t = t[: m.start()]
+            break
+    t = re.sub(r"(?i)\s+[-–|·]\s*(?:presentaci[oó]n|rock urbano|viernes edition|en$).*$|"
+               r"\s+el (?:lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)\s+\d.*$", "", t)
+    t = clean(re.sub(r"(?i)\s+en (?:concierto|ac[uú]stico)$|^[¡'\"]+|[!'\"]+$", "", t).strip(" -–|·."))
+    grupos = [clean(g).rstrip(". ") for g in grupos if clean(g) and not re.match(r"(?i)(tributo|sanse)$", clean(g))]
+    if grupos and re.search(r"(?i)ben[eé]fic|solidari", t):   # el nombre del acto, y quién toca
+        return f"{t} + {' + '.join(grupos)}"
+    if grupos:
+        nombra = any(w in norm(t).split() for g in grupos for w in norm(g).split() if len(w) > 2)
+        if not nombra or len(t) > 45 or _TAR_RELLENO.search(t):
+            return " + ".join(grupos)
+    elif re.match(r"(?i)tardenoche", t) and "·" in titulo:   # "TARDENOCHE DE MÚSICA… · OIGO VOCES & CHUCHY…"
+        return clean(titulo.rsplit("·", 1)[1])
+    return t
+
+
+def ticketandroll_parse(html: str, page_url: str, today: date) -> tuple[list, date | None]:
+    """Los conciertos de la Comunidad de Madrid de una página y la última fecha que trae (para saber cuándo parar)."""
+    from ..normalize import norm
+    s = soup_of(html)
+    fichas: dict[str, tuple[str, str]] = {}
+    for a in s.select("a[href*='/evento/']"):
+        caja = a.find_parent("div", class_="p-5")
+        h2 = caja.select_one("h2") if caja else None
+        if h2 is not None:
+            fichas.setdefault(text(h2), (text(caja.select_one("p.italic")), a["href"]))
+    out, ultima = [], None
+    for ev in jsonld_events(s):
+        r = ld_to_raw(ev, today, page_url, use_performers=False, split=False)
+        if not r:
             continue
-        titulo = re.sub(r"(?i)\s+(?:en|@)\s+(?:la\s+)?(?:sala\s+)?(.+)$",
-                        lambda m: "" if ns and (norm(m.group(1)) in ns or ns in norm(m.group(1))) else m.group(0),
-                        html_lib.unescape(ev.get("name") or ""))
-        titulo = clean(re.sub(r"\s*-\s*$", "", titulo))
-        if not titulo:
+        ultima = max(ultima or r.fecha, r.fecha)
+        muni = municipio(r.ciudad or "")
+        cat, url = fichas.get(clean(ev.get("name")), ("", page_url))
+        if not muni or r.fecha < today or (_TAR_NO.search(cat) and "oncierto" not in cat):
             continue
-        out.append(make(r.fecha, titulo, r.url, sala=sala, ciudad="Madrid", hora=r.hora, precio=r.precio,
-                        imagen=r.imagen))
-    return out
+        perf = ev.get("performer")
+        grupos = [g.get("name") or "" for g in (perf if isinstance(perf, list) else [perf]) if isinstance(g, dict)]
+        nombre = ticketandroll_nombre(ev.get("name") or "", r.sala, grupos)
+        estilos = [c for c in re.split(r"\s*,\s*", cat) if c and not re.match(r"(?i)concierto|festival|fiestas|otros|poes", c)]
+        if not nombre:
+            continue
+        out.append(make(r.fecha, nombre, url, sala=_TAR_SALAS.get(norm(r.sala), r.sala), ciudad=muni, hora=r.hora,
+                        precio=r.precio, imagen=r.imagen, entradas=url if url != page_url else None,
+                        estilo=", ".join(estilos) if 0 < len(estilos) <= 3 else None))
+    return out, ultima
 
 
 def ticketandroll(ctx: Ctx):
-    for url, sala in TICKETANDROLL.items():
-        try:
-            yield from ticketandroll_parse(ctx.get(url), url, ctx.today, sala)
-        except TiempoAgotado:
-            raise
-        except Exception as e:  # noqa: BLE001
-            ctx.errors.append(f"{url}: {type(e).__name__}")
+    vistos = set()
+    for n in range(1, 201):
+        html = ctx.get(f"{TICKETANDROLL}?eventos={n}")
+        evs, ultima = ticketandroll_parse(html, TICKETANDROLL, ctx.today)
+        for e in evs:
+            k = (e.fecha, e.hora, e.artista.lower(), e.sala)
+            if k not in vistos:
+                vistos.add(k)
+                yield e
+        if f"gotoPage({n + 1}" not in html or (ultima and ultima > ctx.horizon):
+            break
 
 
 # Páginas de organizador de entradas.conciertos.club: salas que venden ahí y cuya web no se puede leer
@@ -1068,6 +1326,7 @@ def salas_js_parse(html: str, page_url: str, today: date, sala: str) -> list:
         if re.fullmatch(r"(?i)ver m[aá]s|m[aá]s info(rmaci[oó]n)?|comprar|entradas|info", t.strip()):
             t = ""  # enlace secundario del mismo concierto: el nombre sale de la dirección
         nombre = clean(t) or clean(unquote(m.group(2)).replace("-", " "))
+        nombre = clean(re.sub(r"(?i)\s*[-–|]?\s*(entradas agotadas|sold out|agotad[oa]s?)$", "", nombre))
         if f < today or not nombre or _NO_MUSICA.search(nombre):
             continue
         clave = (f, nombre.lower())
@@ -1134,10 +1393,13 @@ def price(ctx: Ctx):
             f0, f1 = price_ficha(ctx.get(t["url"]))
             if not f0 or (f1 or f0) < ctx.today:
                 continue
-            nota = (f"Varias funciones del {f0.day}/{f0.month} al {f1.day}/{f1.month} (la web no dice qué días): "
-                    "aquí la primera.") if f1 and f1 > f0 else None
-            yield make(f0, t["titulo"], t["url"], sala="Teatro Circo Price", ciudad="Madrid", entradas=t["entradas"],
-                       imagen=t["imagen"], nota=nota)
+            varias = f1 and f1 > f0
+            nota = (f"Varias funciones, la primera el {f0.day}/{f0.month} y la última el {f1.day}/{f1.month}; la web "
+                    "no dice si hay más entre medias.") if varias and (f1 - f0).days > 1 else None
+            for f in ([f0, f1] if varias else [f0]):   # el primer día y el último son seguro funciones
+                if f >= ctx.today:
+                    yield make(f, t["titulo"], t["url"], sala="Teatro Circo Price", ciudad="Madrid",
+                               entradas=t["entradas"], imagen=t["imagen"], nota=nota)
         if f"page={n + 1}" not in html:
             break
 
@@ -1157,17 +1419,19 @@ def _one(url, fn):
 
 PARSERS = {
     "gruta77": _one("https://gruta77.com/events/", gruta77_parse),
-    "movistar": _one(MOVISTAR, movistar_programa),
+    "movistar": movistar,
     "riviera": riviera,
     "nazca": _sec("https://www.salanazcaconciertos.com/conciertos", "Sala Nazca"),
     "wagon": _sec("https://www.wagon.live/", "Sala Wagon"),
     # entre el 24 y el 31/10/2026 su agenda estuvo en The Events Calendar; desde noviembre vuelve a estar solo en la
     # portada (el calendario se quedó en el 31/10). Se leen las dos: lo del calendario, si vuelve a tenerlo, suma
     "revi": _revi,
-    "chango": _sec("https://www.salachango.es/", "Sala Changó", orden="antes"),
+    "chango": _one("https://www.salachango.es/conciertos", chango_parse),   # la portada solo enseña los 3-4 próximos
     "salabut": _sec("https://www.salabut.es/agenda-conciertos/", "Sala But"),
     "elsol": _one(ELSOL, elsol_ics),
     "villanos": _one("https://salavillanos.es/agenda/", villanos_parse),
+    "livelasventas": _one(LIVELASVENTAS, livelasventas_parse),
+    "condeduque": condeduque,
     "rockville": _one("https://rockville.es/programacion/", rockville_parse),
     "funhouse": _one("https://www.funhousemusicbar.com/conciertos/", funhouse_parse),
     "wurlitzer": _one("https://wurlitzerballroom.com/agenda", wurlitzer_parse),
@@ -1180,10 +1444,10 @@ PARSERS = {
     "rocklab": _one("https://www.therocklab.es/eventosrocklab",
                     lambda h, u, d: wix_eventos_parse(h, u, d, sala="The RockLab", ciudad="Coslada")),
     "mobydick": _one(MOBYDICK, mobydick_programa),
-    "independance": _sec("https://independanceclub.com/collections/conciertos", "Independance Club"),
+    "independance": independance,
     "salab": _sec("https://www.salabmadrid.com/conciertos/", "Sala B"),   # la portada solo enseña 3
     "nuevacubierta": _one("https://lanuevacubierta.com/eventos/", cubierta_parse),
-    "vistalegre": _one("https://www.palaciovistalegre.com/", vistalegre_parse),
+    "vistalegre": vistalegre,
     "eslava": _one("https://teatroeslava.com/conciertos/", eslava_parse),
     "cafecentral": lambda ctx: cafecentral_parse(ctx.get("https://cafecentralmadrid.com/programacion/"),
                                                  "https://cafecentralmadrid.com/programacion/", ctx.today, ctx.horizon),

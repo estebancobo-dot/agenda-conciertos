@@ -477,6 +477,10 @@ _NO_CONCIERTO = [
     (re.compile(r"\b(feria del disco|mercadillo)\b"), "feria o mercadillo"),
     # "AFROJAM HALLOWEEN PARTY", "Halloween Party con Gastón & Tony Karate" (DJ), "Halloween Takeover 2026"; una
     # "fiesta de Halloween con X" no, que suele decir qué grupo toca
+    (re.compile(r"\bfreestyle (master series|world tour)\b"), "competición de improvisación"),
+    (re.compile(r"\b(hivernacle|pop up club|premier remember|la gran quedada|fiesta de reyes)\b"), "fiesta con DJ"),
+    # "Inverfest 2027" a secas: el ciclo; cada concierto sale con el nombre de quien toca
+    (re.compile(r"^inverfest( 20\d\d)?$"), "nombre de un ciclo, no un concierto"),
     (re.compile(r"\b(halloween|jalog\w*)\b.*\b(party|takeover)\b|\b(party|takeover)\b.*\b(halloween|jalog\w*)\b|"
                 r"^(?!.*\scon\s).*(\b(halloween|jalog\w*)\b.*\bfiesta\b|\bfiesta\b.*\b(halloween|jalog\w*)\b)"),
      "fiesta de Halloween"),

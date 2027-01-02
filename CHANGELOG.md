@@ -1,5 +1,20 @@
 # Versiones
 
+## 2.94.0 — 2027-01-02
+
+Revisión de todas las fuentes, una a una, contra sus páginas y contra la web de cada sala. Las que «funcionaban» pero se leían a medias:
+
+- **Conciertos por Madrid no daba ningún concierto de marzo** (esa página tiene otra dirección): ahora sigue el menú de la propia web. Y ya no repite cada concierto hasta cuatro veces.
+- **Movistar Arena: los que tocan varias noches** (Muse, Tini, Quevedo, Siloé, Maluma… 45 sesiones) no se leían; llegaban solo por otras agendas.
+- **TicketAndRoll**: de 23 conciertos de tres salas a unos 200 de toda la comunidad (Hangar 48, Jazzville, Rincón del Arte Nuevo, Camping Osuna, Complutum Cabaret, The One Beer, Monkey Rock, Vizzio, La Trinchera…).
+- **DICE**: de 22 a unos 160; lee también las páginas de sus géneros, que llegan meses más allá.
+- **SalirMadrid, Changó, Vistalegre, Big Mama, Independance y Teatro Circo Price**: segunda página, programación completa, horas, conciertos tributo y último día de los que tienen varias funciones.
+- **Rockgle** entiende dos maneras nuevas de escribir fecha y sala.
+- **Dos fuentes nuevas**: Condeduque (solo Música) y Live Las Ventas (sin fiestas con DJ).
+- **Año equivocado**: si una agenda anuncia algo justo un año antes que la web de la propia sala, se quita (André Rieu es el 20/1/2028, no en 2027).
+- **Control automático nuevo**: si una fuente no da nada de un mes y sí mucho de los meses de al lado, avisa. Así se habría visto lo de marzo.
+- Fuera lo que no es un concierto: competiciones de improvisación, «Inverfest 2027» a secas y páginas de promoción.
+
 ## 2.93.0 — 2027-01-02
 
 - **Eliminados 82 conciertos de El Sol que no existían.** Eran de 2024, 2025 y 2026 (comprobados uno a uno en la web de la sala) y salían entre enero y junio de 2027 como «posiblemente cancelado». La agenda de El Sol no pone el año y a veces sirve copias viejas. Ahora se lee su calendario, que trae la fecha completa.
