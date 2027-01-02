@@ -87,6 +87,17 @@ def test_ausente_solo_si_la_sala_no_anuncia_nada_ese_dia():
                               {"elsol": evs}, "2026-10-03") == {}
 
 
+def test_mes_equivocado_aunque_la_sala_lo_anuncie_varios_dias():
+    """Quevedo, varias noches en mayo; una agenda da el 17 de abril en vez del 17 de mayo."""
+    s = fuente("elsol", "sala", 1, "alta")
+    evs = [RawEvent(date(2026, 11, d), "Quevedo", "u", sala="Sala El Sol") for d in (17, 18, 20, 25, 26)]
+    evs.append(RawEvent(date(2026, 10, 9), "Otro", "u", sala="Sala El Sol"))
+    recs = [rec("cc", fecha="2026-10-18", artista="Quevedo"), rec("cc", fecha="2026-10-15", artista="Quevedo")]
+    ausencias_web_sala(recs, {"elsol": {"completa": True}}, {"elsol": s, **F}, {"elsol": evs}, "2026-10-03")
+    assert [v["valor"] for v in recs[0]["conflictos"][0]["versiones"]] == ["2026-11-18", "2026-10-18"]
+    assert not recs[1]["conflictos"]   # otro día cualquiera de una serie: no se toca
+
+
 def test_la_web_de_la_sala_lo_anuncia_otro_dia():
     s = fuente("villanos", "sala", 1, "alta")
     evs = [RawEvent(date(2026, 10, d), f"Grupo {d}", "u", sala="Sala El Sol") for d in (10, 12, 13, 20)]

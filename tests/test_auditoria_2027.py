@@ -161,7 +161,8 @@ def test_un_anio_antes_que_la_web_de_la_sala():
 
 def test_lo_que_no_es_un_concierto():
     from scraper.aportes import no_es_concierto
-    for t in ("Freestyle Master Series (FMS)", "Inverfest 2027", "Hivernacle Pop Up Club Madrid 30.01 Maceo Plex"):
+    for t in ("Freestyle Master Series (FMS)", "Inverfest 2027", "Hivernacle Pop Up Club Madrid 30.01 Maceo Plex",
+              "Disney on Ice: Road Trip Adventures"):
         assert no_es_concierto(t), t
     assert not no_es_concierto("Inverfest 2027: Rubén Pozo") and not no_es_concierto("Freestyle")
 

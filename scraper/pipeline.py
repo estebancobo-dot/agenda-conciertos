@@ -1087,6 +1087,10 @@ def ausencias_web_sala(recs: list[dict], resultados: dict, fuentes: dict[str, So
             otra = sorted((e for e in evs if abs((e.fecha - f0).days) <= 45
                            and (artistas_coinciden([r["artista"]], [e.artista]) or mismo_acto_en_sala(r["artista"], e.artista, r.get("sala") or ""))),
                           key=lambda e: abs((e.fecha - f0).days))
+            # el mismo día del mes de al lado: el mes mal puesto (Quevedo, 17/5 en el Movistar Arena y 17/4 en una agenda)
+            otro_mes = [e for e in otra if e.fecha.day == f0.day and (e.fecha - f0).days % 7]
+            if otro_mes:
+                otra = otro_mes[:1]
             if len({e.fecha for e in otra}) > 1:
                 continue  # una serie (jam semanal, ciclo): la web la anuncia varios días, no es otra fecha del mismo
             pendientes.append((r, otra))
