@@ -103,6 +103,8 @@ def leer_fuente(src: Source, fetcher: Fetcher, hoy: date, horizonte: date, estad
     res["brutos"] = len(evs)
     res["campos"] = campos_leidos(evs)
     res["mes_vacio"] = mes_vacio(evs, hoy)
+    if src.tipo == "sala":
+        res["por_sala"] = dict(Counter(canon_sala(e.sala) for e in evs if e.sala and e.fecha >= hoy))
     res["segundos"] = round(time.monotonic() - t0, 1)
     try:
         res["robots"] = fetcher.robots_status(src.url)
@@ -728,6 +730,15 @@ def _anio_mal_deducido(p: dict) -> bool:
             and (p.get("primera_vez_visto") or "") < "2027-01-02")
 
 
+def sala_perdida(antes: dict | None, ahora: dict | None, minimo: int = 10) -> str | None:
+    """Una fuente que lee varias salas puede perder una sin que se note en el total (Moe cambió sus enlaces a finales de
+    2026 y la fuente siguió "bien" con los de Intruso)."""
+    for sala, n in (antes or {}).items():
+        if n >= minimo and not (ahora or {}).get(sala):
+            return f"ya no da ningún concierto de {sala} (antes, {n}): posible cambio en esa web"
+    return None
+
+
 def quitar_anio_contradicho(eventos: dict, fuentes: dict[str, Source], recordados: dict, hoy: date) -> list[str]:
     """Quita lo que una agenda anuncia justo un año antes que la web de la propia sala (André Rieu en el Movistar Arena:
     conciertos.club, el 20/1/2027; la sala, el 20/1/2028). `recordados` (en estado.json) guarda lo ya comprobado, para
@@ -1301,6 +1312,10 @@ def informe_fuentes(fuentes: list[Source], resultados: dict, recs: list[dict], a
             problema = True
             if fallos.get(s.id, 0) + 1 >= FALLOS_AVISO:
                 aviso = f"da muchos menos conciertos de lo habitual ({len(mios)} frente a {h['ultimo_conteo']}): posible cambio en la web"
+        elif res.get("funciono") and not res.get("no_leida") and sala_perdida(h.get("por_sala"), res.get("por_sala")):
+            problema = True
+            if fallos.get(s.id, 0) + 1 >= FALLOS_AVISO:
+                aviso = sala_perdida(h.get("por_sala"), res.get("por_sala"))
         # pasadas seguidas con problema: un bloqueo de un rato (Google con Rockgle) o una web lenta una noche (Madrid
         # en Vivo) no avisan; dos seguidas, sí
         if problema:
@@ -1322,7 +1337,8 @@ def informe_fuentes(fuentes: list[Source], resultados: dict, recs: list[dict], a
                     "no_leida": res.get("no_leida", False)})
         # una pasada con problema no cambia lo habitual (si no, la segunda ya no vería la bajada)
         if res.get("funciono") and res.get("brutos", 0) > 0 and not res.get("no_leida") and not problema:
-            historial[s.id] = {"ultima_ok": hoy.isoformat(), "ultimo_conteo": len(mios), "campos": res.get("campos")}
+            historial[s.id] = {"ultima_ok": hoy.isoformat(), "ultimo_conteo": len(mios), "campos": res.get("campos"),
+                               **({"por_sala": res["por_sala"]} if res.get("por_sala") else {})}
     return out
 
 

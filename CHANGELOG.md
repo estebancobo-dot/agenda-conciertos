@@ -9,6 +9,7 @@ Revisión de todas las fuentes, una a una, contra sus páginas y contra la web d
 - **TicketAndRoll**: de 23 conciertos de tres salas a unos 200 de toda la comunidad (Hangar 48, Jazzville, Rincón del Arte Nuevo, Camping Osuna, Complutum Cabaret, The One Beer, Monkey Rock, Vizzio, La Trinchera…).
 - **DICE**: de 22 a unos 160; lee también las páginas de sus géneros, que llegan meses más allá.
 - **SalirMadrid, Changó, Vistalegre, Big Mama, Independance y Teatro Circo Price**: segunda página, programación completa, horas, conciertos tributo y último día de los que tienen varias funciones.
+- **Moe** cambió sus enlaces y no se leía nada de su web (26 conciertos en enero); no se notó porque Intruso, que va en la misma fuente, sí. Ahora se avisa si una fuente pierde una de sus salas.
 - **Rockgle** entiende dos maneras nuevas de escribir fecha y sala.
 - **Dos fuentes nuevas**: Condeduque (solo Música) y Live Las Ventas (sin fiestas con DJ).
 - **Año equivocado**: si una agenda anuncia algo justo un año antes que la web de la propia sala, se quita (André Rieu es el 20/1/2028, no en 2027).

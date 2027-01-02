@@ -1306,7 +1306,8 @@ def cclub(ctx: Ctx):
 # la hora delante del nombre ("21:30 THE CLAMS").
 SALAS_JS = {"https://intrusobar.com/#/eventos": "Intruso Bar", "https://intrusobar.com/": "Intruso Bar",
             "https://moeclub.com/": "Moe"}
-_EVENTO_JS = re.compile(r"#/evento/\d+/(\d{4}-\d{2}-\d{2})/([^/?#]+)")
+# Intruso: "#/evento/12/2027-01-09/SKALONE"; Moe, desde finales de 2026, sin la almohadilla: "/evento/1800/2027-01-02/…"
+_EVENTO_JS = re.compile(r"/evento/\d+/(\d{4}-\d{2}-\d{2})/([^/?#]+)")
 _NO_MUSICA = re.compile(r"(?i)\b(poetry|slam|poes[ií]a|mon[oó]logos?|comedia|stand.?up|impro|tardeo|karaoke|dj)\b")
 
 

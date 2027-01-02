@@ -4,7 +4,7 @@ from datetime import date
 from pathlib import Path
 
 from scraper.model import RawEvent
-from scraper.pipeline import mes_vacio, quitar_anio_contradicho
+from scraper.pipeline import mes_vacio, quitar_anio_contradicho, sala_perdida
 from scraper.registry import FUENTES
 from scraper.sources import abiertos, agregadores as ag, otras, promotoras as pr, rock_metal as rm, salas
 from scraper.sources.base import Ctx
@@ -164,3 +164,17 @@ def test_lo_que_no_es_un_concierto():
     for t in ("Freestyle Master Series (FMS)", "Inverfest 2027", "Hivernacle Pop Up Club Madrid 30.01 Maceo Plex"):
         assert no_es_concierto(t), t
     assert not no_es_concierto("Inverfest 2027: Rubén Pozo") and not no_es_concierto("Freestyle")
+
+
+def test_moe_cambio_sus_enlaces():
+    h = ('<a href="/evento/1775/2027-01-08/CUEJERO">Ver más</a><a href="#/evento/9/2027-01-09/SKALONE">21:30 SKALONE</a>'
+         '<a href="https://www.giglon.com/todos?idEvent=cuejero">Comprar</a>')
+    assert [(str(e.fecha), e.hora, e.artista, e.url) for e in salas.salas_js_parse(h, "https://moeclub.com/", HOY, "Moe")] == [
+        ("2027-01-08", None, "CUEJERO", "https://moeclub.com/evento/1775/2027-01-08/CUEJERO"),
+        ("2027-01-09", "21:30", "SKALONE", "https://moeclub.com/#/evento/9/2027-01-09/SKALONE")]
+
+
+def test_avisa_si_una_fuente_pierde_una_de_sus_salas():
+    assert "Moe (antes, 26)" in sala_perdida({"Moe": 26, "Intruso Bar": 9}, {"Intruso Bar": 9})
+    assert sala_perdida({"Moe": 26}, {"Moe": 1}) is None
+    assert sala_perdida({"Moe": 3}, {}) is None and sala_perdida(None, {"Moe": 1}) is None
