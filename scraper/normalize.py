@@ -27,11 +27,16 @@ MONTHS_EN = ["january", "february", "march", "april", "may", "june", "july", "au
              "october", "november", "december"]
 
 
+# letras que Unicode no descompone en letra + tilde ("Underøath" y "Underoath" son el mismo grupo)
+_SIN_TILDE = str.maketrans({"ø": "o", "Ø": "O", "ł": "l", "Ł": "L", "đ": "d", "Đ": "D", "æ": "ae", "Æ": "AE",
+                            "œ": "oe", "Œ": "OE", "ß": "ss", "ı": "i", "ð": "d", "þ": "th"})
+
+
 def norm(s: str | None) -> str:
     """Minúsculas, sin tildes ni signos, espacios simples."""
     if not s:
         return ""
-    s = unicodedata.normalize("NFKD", str(s))
+    s = unicodedata.normalize("NFKD", str(s).translate(_SIN_TILDE))
     s = "".join(c for c in s if not unicodedata.combining(c))
     s = s.lower().replace("&", " and ").replace("'", "").replace("’", "")
     s = re.sub(r"[^a-z0-9]+", " ", s)
@@ -218,8 +223,9 @@ def parse_hora(texto: str | None) -> str | None:
 
 
 def infer_year(day: int, month: int, today: date, back_days: int = 45) -> int:
-    """Año de una fecha sin año: el más cercano que no quede más de back_days en el pasado."""
-    for y in (today.year, today.year + 1):
+    """Año de una fecha sin año: el más cercano que no quede más de back_days en el pasado. También el año anterior:
+    el 2 de enero de 2027, "28 diciembre" es de hace cinco días, no de dentro de un año."""
+    for y in (today.year - 1, today.year, today.year + 1):
         try:
             d = date(y, month, day)
         except ValueError:

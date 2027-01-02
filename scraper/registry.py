@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from .model import Source
 from .sources import agregadores as ag
-from .sources import abiertos, blogs, conciertos_club as cc, enterticket, otras, rock_metal as rm, salas
+from .sources import abiertos, blogs, conciertos_club as cc, enterticket, otras, promotoras, rock_metal as rm, salas
 
 S = Source
 
@@ -98,7 +98,7 @@ FUENTES: list[Source] = [
     # ---------------------------------------------------------------- E. webs oficiales de salas
     S("gruta77", "Gruta 77 (web oficial)", "https://gruta77.com/events/", "sala", 1, "alta", "gruta77",
       salas.PARSERS["gruta77"]),
-    S("movistar", "Movistar Arena (web oficial)", "https://www.movistararena.es/", "sala", 1, "alta", "movistararena",
+    S("movistar", "Movistar Arena (web oficial)", salas.MOVISTAR, "sala", 1, "alta", "movistararena",
       salas.PARSERS["movistar"]),
     S("riviera", "La Riviera (web oficial)", "https://salariviera.com/conciertos/", "sala", 1, "alta", "riviera",
       salas.PARSERS["riviera"]),
@@ -111,7 +111,7 @@ FUENTES: list[Source] = [
       salas.PARSERS["chango"]),
     S("salabut", "Sala But (web oficial)", "https://www.salabut.es/agenda-conciertos/", "sala", 1, "alta", "salabut",
       salas.PARSERS["salabut"]),
-    S("elsol", "Sala El Sol (web oficial)", "https://salaelsol.com/agenda/", "sala", 1, "alta", "elsol",
+    S("elsol", "Sala El Sol (web oficial)", salas.ELSOL, "sala", 1, "alta", "elsol",
       salas.PARSERS["elsol"]),
     S("rockville", "RockVille (web oficial)", "https://rockville.es/programacion/", "sala", 1, "alta", "rockville",
       salas.PARSERS["rockville"]),
@@ -125,20 +125,31 @@ FUENTES: list[Source] = [
       salas.PARSERS["silikona"]),
     S("clamores", "Sala Clamores (web oficial)", "https://www.salaclamores.es/calendario", "sala", 1, "alta", "clamores",
       salas.PARSERS["clamores"]),
-    S("galileo", "Galileo Galilei (web oficial)", "https://salagalileo.es/", "sala", 1, "alta", "galileo",
+    S("galileo", "Galileo Galilei (web oficial)", "https://salagalileo.es/programacion/", "sala", 1, "alta", "galileo",
       otras.galileo, notas="Su hosting a veces responde con un captcha anti-bots; sus conciertos llegan también por "
                            "Madrid en Vivo y conciertos.club."),
     S("price", "Teatro Circo Price (web oficial)", salas.PRICE, "sala", 1, "alta", "price", salas.PARSERS["price"],
       notas="Solo la categoría Música. Si un espectáculo tiene varias funciones, la web solo da el rango: sale la "
             "primera fecha con un aviso."),
+    # promotoras, ciclos y ticketeras (enero de 2027)
+    S("inverfest", "Inverfest (web oficial)", promotoras.INVERFEST, "promotora", 2, "alta", "inverfest",
+      promotoras.inverfest, notas="Festival de invierno de Madrid: un concierto por fila, con fecha, hora y sala."),
+    S("ochoymedio", "Ochoymedio Club (conciertos)", promotoras.OCHOYMEDIO, "promotora", 2, "alta", "ochoymedio",
+      promotoras.ochoymedio),
+    S("houstonparty", "Houston Party (promotora)", promotoras.HOUSTON, "promotora", 2, "alta", "houstonparty",
+      promotoras.houston),
+    S("dice", "DICE (entradas)", promotoras.DICE, "ticketera", 2, "alta", "dice", promotoras.dice,
+      notas="Solo los 22 conciertos más próximos de Madrid, que son los que trae su página; se lee a diario."),
+    S("libertad8", "Café Libertad 8 (web oficial)", promotoras.LIBERTAD8, "sala", 1, "alta", "libertad8",
+      promotoras.libertad8, notas="Solo sus conciertos (no monólogos, poesía ni cuentacuentos)."),
     S("rocklab", "The RockLab, Coslada (web oficial)", "https://www.therocklab.es/eventosrocklab", "sala", 1, "alta",
       "rocklab", salas.PARSERS["rocklab"]),
     S("siroco", "Sala Siroco (web oficial)", "https://siroco.es/agenda/", "sala", 1, "alta", "siroco", salas.PARSERS["siroco"]),
-    S("mobydick", "Moby Dick Club (web oficial)", "https://www.mobydickclub.com/", "sala", 1, "alta", "mobydick",
+    S("mobydick", "Moby Dick Club (web oficial)", salas.MOBYDICK, "sala", 1, "alta", "mobydick",
       salas.PARSERS["mobydick"]),
     S("independance", "Independance Club (web oficial)", "https://independanceclub.com/collections/conciertos", "sala", 1,
       "alta", "independance", salas.PARSERS["independance"]),
-    S("salab", "Sala B (web oficial)", "https://www.salabmadrid.com/", "sala", 1, "alta", "salab", salas.PARSERS["salab"]),
+    S("salab", "Sala B (web oficial)", "https://www.salabmadrid.com/conciertos/", "sala", 1, "alta", "salab", salas.PARSERS["salab"]),
     S("nuevacubierta", "La Nueva Cubierta, Leganés (web oficial)", "https://lanuevacubierta.com/eventos/", "sala", 1,
       "alta", "nuevacubierta", salas.PARSERS["nuevacubierta"], municipio_defecto="Leganés"),
     S("cafecentral", "Café Central (web oficial)", "https://cafecentralmadrid.com/programacion/", "sala", 1, "alta",
@@ -232,11 +243,9 @@ NO_USAR = {
     "Foro Azkena, Zona-Zero": "Foros: solo consulta manual (ver README).",
     # probadas el 2-10-2026 (fase 4, géneros con pocos conciertos)
     "DotheReggae (agenda de reggae)": "Responde 403 (acceso prohibido) desde GitHub; el reggae llega por conciertos.club (reggae-ska).",
-    "Café Libertad 8 (cantautores)": "Su página de conciertos devuelve una imagen en vez de la agenda; sus conciertos llegan por conciertos.club.",
     "esMadrid (agenda de música)": "Solo destaca unos 30 actos grandes, con la fecha dentro del texto y mezclados con ópera; ya llegan por otras agendas.",
     "Comunidad de Madrid (agenda de actividades)": "La dirección de la agenda responde 404.",
     # probadas el 2-10-2026 para Americana y folk
-    "Houston Party (promotora)": "Publica fechas sin año ni sala; sus artistas llegan por otras fuentes.",
     "NocheMAD": "Los mismos conciertos que SalirMadrid (ya se lee).",
     "El Corte Inglés (entradas)": "Responde 403 (acceso prohibido) desde GitHub.",
     "Folklore Plaza Castilla": "La web no responde.",
@@ -244,7 +253,7 @@ NO_USAR = {
     "Ruta 66": "Revista (artículos y radio): no publica una agenda con fechas.",
     "Rock Palace": "Su web da error de seguridad (SSL) al leer el robots.txt: no se puede leer.",
     "Costello Club": "Su página de programación no trae los conciertos (ni con navegador).",
-    "El Junco": "La portada no trae fechas legibles y no tiene página de agenda propia.",
+    "El Junco": "Su dominio (eljunco.com) es hoy una página de casinos; sus conciertos llegan por otras agendas.",
     "Fulanita de Tal": "Sus eventos no están en la web legible; sus conciertos llegan por conciertos.club, Madrid en Vivo y Total Stage.",
     "miscalendarios.com (conciertos en Madrid)": "Copia sobre todo Madrid en Vivo (ya se lee) y Ticketmaster; lo que no "
                                                  "está en la agenda son espectáculos de tablao, DJs y jam sessions.",

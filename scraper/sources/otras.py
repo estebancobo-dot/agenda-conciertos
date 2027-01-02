@@ -276,9 +276,38 @@ def galileo_parse(html: str, page_url: str, today: date) -> list:
     return out
 
 
+GALILEO_NO = re.compile(r"(?i)humor|familiar|mon[oó]logo|comedia|teatro|infantil|magia|improvisaci|danza|poes[ií]a")
+
+
+def galileo_programa(html: str, page_url: str, today: date) -> list:
+    """Lista completa de /programacion/ (la portada solo enseña los 8 próximos): cada mes abre con su separador
+    ("enero 2027", de ahí el año) y cada acto trae sus categorías. El humor, el teatro y lo infantil no son
+    conciertos, salvo que también lleven una categoría de música."""
+    out, mes = [], None
+    for el in soup_of(html).select(".mec-month-divider, article.mec-event-article"):
+        if "mec-month-divider" in (el.get("class") or []):
+            m = re.search(r"([a-záéíóú]+)\s+(20\d\d)", text(el).lower())
+            mes = (int(m.group(2)), MESES[m.group(1)]) if m and m.group(1) in MESES else None
+            continue
+        a = el.select_one(".mec-event-title a[href]")
+        md = re.match(r"(\d{1,2})\b", text(el.select_one(".mec-start-date-label")))
+        if not (a and md and mes):
+            continue
+        cats = [text(c) for c in el.select(".mec-cat-tag")]
+        if cats and all(GALILEO_NO.search(c) for c in cats):
+            continue
+        try:
+            f = date(mes[0], mes[1], int(md.group(1)))
+        except ValueError:
+            continue
+        out.append(make(f, clean(text(a)), a["href"], sala="Galileo Galilei", ciudad="Madrid",
+                        hora=parse_hora(text(el.select_one(".mec-start-time")))))
+    return out
+
+
 def galileo(ctx: Ctx):
-    url = "https://salagalileo.es/"
-    yield from galileo_parse(ctx.get(url), url, ctx.today)
+    url = "https://salagalileo.es/programacion/"
+    yield from galileo_programa(ctx.get(url), url, ctx.today)
 
 
 # ------------------------------------------------------------------ La Hora del Blues (agenda de blues de España)

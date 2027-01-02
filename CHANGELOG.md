@@ -1,5 +1,14 @@
 # Versiones
 
+## 2.93.0 — 2027-01-02
+
+- **Eliminados 82 conciertos de El Sol que no existían.** Eran de 2024, 2025 y 2026 (comprobados uno a uno en la web de la sala) y salían entre enero y junio de 2027 como «posiblemente cancelado». La agenda de El Sol no pone el año y a veces sirve copias viejas. Ahora se lee su calendario, que trae la fecha completa.
+- **El año de las fechas sin año**: a principios de enero, «28 diciembre» se entendía como dentro de un año. Ya se tiene en cuenta el año anterior.
+- **Salas que se leían a medias** (solo su portada o su primera página): Movistar Arena (de 9 a 78, y solo conciertos, sin baloncesto), La Riviera (de 50 a 102), Moby Dick (de 6 a 32), Galileo (de 8 a 58, sin humor ni actos familiares), Clamores (de 19 a 36) y Sala B (de 3 a 10). Muchos ya llegaban por otras agendas: ahora los confirma la propia sala, con su hora y su enlace de compra.
+- **Cinco fuentes nuevas**: Inverfest (133 conciertos), Ochoymedio Club (22), DICE (los 22 más próximos), Houston Party (12 en Madrid) y Café Libertad 8. Las dos últimas se habían descartado por error, con una dirección equivocada.
+- «ø», «ł», «æ»… ya cuentan al comparar nombres: Underøath y Underoath son el mismo grupo.
+- La validación de la web repite las comprobaciones antes de dar un fallo: el 19/12 y el 1/1 avisó por un tropiezo de un momento, con la web bien.
+
 ## 2.92.2 — 2026-12-19
 
 - **Nueva fuente: Teatro Circo Price** (web oficial), solo su programación de música: 18 conciertos (Violeta, Rufus T. Firefly, Santiago Auserón, Fito & Fitipaldis…), con enlace de compra. Si tiene varias funciones, la web solo da el rango: sale la primera fecha y la nota lo dice. Sin hora: la que trae su ficha es la de creación de la página, no la del concierto.

@@ -719,6 +719,14 @@ def _fuera_de_cobertura(p: dict, srcs: list[str]) -> bool:
 MOJIBAKE = re.compile(r"[├┤┬┴┼╢╣║╗╝]|Ã[\x80-\xbf©±³º¡\u0152-\u2122]|â€")
 
 
+def _anio_mal_deducido(p: dict) -> bool:
+    """Conciertos de años anteriores que entraron con la fecha de 2027. La agenda de El Sol no pone el año y a veces
+    sirvió copias viejas (octubre a diciembre de 2026): 82 conciertos de 2024, 2025 y 2026, comprobados uno a uno en su
+    ficha el 2/1/2027. Desde entonces se lee su calendario .ics, que trae la fecha completa."""
+    return (p.get("estado") == "posiblemente cancelado" and {f["id"] for f in p.get("fuentes") or []} == {"elsol"}
+            and (p.get("primera_vez_visto") or "") < "2027-01-02")
+
+
 def conciliar(recs: list[dict], anteriores: list[dict], hoy: date, resultados: dict, fuentes: dict[str, Source]):
     """Asigna ids estables, fechas de primera/última vez y marca 'posiblemente cancelado'."""
     hoy_s = hoy.isoformat()
@@ -759,6 +767,8 @@ def conciliar(recs: list[dict], anteriores: list[dict], hoy: date, resultados: d
             continue
         if MOJIBAKE.search(p["artista"]):
             continue  # nombre mal descodificado en una lectura anterior ("Brujer├Ła"): no es un concierto aparte
+        if _anio_mal_deducido(p):
+            continue  # nunca existió en esa fecha: ni se arrastra ni pasa al histórico
         if p["fecha"] < hoy_s:
             arrastrados.append(p)  # ya pasó: se conserva como histórico del mes
             continue

@@ -2025,6 +2025,28 @@ def main() -> int:
     random.seed()  # fechas y conciertos distintos en cada validación: sin cachés calentadas por la anterior
     if URL.startswith("https://"):
         esperar_publicacion()
+    ronda()
+    # un fallo suelto (GitHub Pages que no responde un momento, una página que tarda) no avisa: se repite todo al cabo
+    # de un minuto y solo cuenta lo que falla las dos veces. El 19/12/2026 y el 1/1/2027 avisó por eso con la web bien
+    primera = fallos()
+    if primera:
+        print(f"Con fallos ({', '.join(sorted(primera))}): se repite en 60 s para confirmarlos", flush=True)
+        time.sleep(60)
+        for k in ("comprobaciones", "errores_js", "consola", "medidas"):
+            R[k].clear()
+        ronda()
+        for c in R["comprobaciones"]:
+            if c["estado"] == "fallo" and c["nombre"] not in primera:
+                c["estado"] = "aviso"
+                c["detalle"] = f"(solo falló una de las dos veces) {c['detalle']}"
+    return informe()
+
+
+def fallos() -> set[str]:
+    return {c["nombre"] for c in R["comprobaciones"] if c["estado"] == "fallo"}
+
+
+def ronda() -> None:
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=os.environ.get("CHROMIUM") or None)
         datos = publicacion(b) or []
@@ -2041,7 +2063,6 @@ def main() -> int:
         pantallas(b)
         modos_vista(b)
         b.close()
-    return informe()
 
 
 if __name__ == "__main__":
