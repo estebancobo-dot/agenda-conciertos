@@ -730,6 +730,20 @@ def _anio_mal_deducido(p: dict) -> bool:
             and (p.get("primera_vez_visto") or "") < "2027-01-02")
 
 
+_BLOGS = {"diariorockero", "hellpress_melodico", "dirtyrock", "rockprog", "viriaor"}
+
+
+def _titular_de_blog(p: dict) -> bool:
+    """Registros antiguos que solo daba un blog y cuyo nombre es el titular de la noticia, no quien toca ("Métetelo en la
+    cabeza", "ULTRALIGERA AGOTA SU TERCERA FECHA"): el lector ya no los da y tampoco se arrastran."""
+    from .sources.blogs import _DE_GIRA, _NO_SALA, _VERBOS
+    fs = p.get("fuentes") or []
+    if not fs or not {f["id"] for f in fs} <= _BLOGS:
+        return False
+    return bool(_NO_SALA.search(p.get("sala") or "") or re.search(_VERBOS, p["artista"], re.I)
+                or not any(_DE_GIRA.search((f.get("url") or "").lower()) for f in fs))
+
+
 def sala_perdida(antes: dict | None, ahora: dict | None, minimo: int = 10) -> str | None:
     """Una fuente que lee varias salas puede perder una sin que se note en el total (Moe cambió sus enlaces a finales de
     2026 y la fuente siguió "bien" con los de Intruso)."""
@@ -829,7 +843,7 @@ def conciliar(recs: list[dict], anteriores: list[dict], hoy: date, resultados: d
             continue
         if MOJIBAKE.search(p["artista"]):
             continue  # nombre mal descodificado en una lectura anterior ("Brujer├Ła"): no es un concierto aparte
-        if _anio_mal_deducido(p) or \
+        if _anio_mal_deducido(p) or _titular_de_blog(p) or \
                 f"{p['fecha']}|{canon_sala(p['sala'] or '')}|{norm(p['artista'])}" in (anio_contradicho or {}):
             continue  # nunca existió en esa fecha: ni se arrastra ni pasa al histórico
         if p["fecha"] < hoy_s:

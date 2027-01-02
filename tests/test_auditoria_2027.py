@@ -216,3 +216,14 @@ def test_blogs_solo_entradas_de_conciertos_y_reintento_si_la_web_falla():
     for _ in range(2):
         list(blog_incremental(ctx, "https://b.es/", r"b\.es/[a-z-]+/$"))
     assert "https://b.es/grupo-nuevo/" in estado["vistos"]
+
+
+def test_los_titulares_de_blog_antiguos_no_se_arrastran():
+    from scraper.pipeline import _titular_de_blog as t
+
+    def r(artista, url, sala="Sala Wagon", fuente="hellpress_melodico"):
+        return {"artista": artista, "sala": sala, "fuentes": [{"id": fuente, "url": url}]}
+    assert t(r("Métetelo en la cabeza", "https://h.com/noticias/frank-bello-anthrax-consejo-musicos/"))
+    assert t(r("ULTRALIGERA AGOTA SU TERCERA FECHA", "https://d.es/conciertos/ultraligera-agota/"))
+    assert not t(r("FIREWIND", "https://h.com/noticias/firewind-conciertos-espana/"))
+    assert not t(r("Métetelo en la cabeza", "https://x", fuente="madridenvivo"))
