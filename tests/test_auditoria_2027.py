@@ -178,3 +178,10 @@ def test_avisa_si_una_fuente_pierde_una_de_sus_salas():
     assert "Moe (antes, 26)" in sala_perdida({"Moe": 26, "Intruso Bar": 9}, {"Intruso Bar": 9})
     assert sala_perdida({"Moe": 26}, {"Moe": 1}) is None
     assert sala_perdida({"Moe": 3}, {}) is None and sala_perdida(None, {"Moe": 1}) is None
+
+
+def test_blog_de_ticketmaster_lee_el_articulo_del_anio():
+    b = "https://blog.ticketmaster.es/"
+    urls = leer(lambda u: f'<a href="{b}post/agenda-rock-2026-38621/"></a><a href="{b}post/agenda-rock-2027-40001/"></a>',
+                ag.tm_blog)[1]
+    assert urls == [b, b + "post/agenda-rock-2027-40001/"]

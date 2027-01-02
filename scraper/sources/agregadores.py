@@ -522,7 +522,10 @@ def tm_blog_parse(html: str, page_url: str, today: date) -> list:
 
 
 def tm_blog(ctx: Ctx):
+    """Cada año publican un artículo nuevo (agenda-rock-2026-38621): se lee el más reciente que enlace su portada."""
     url = "https://blog.ticketmaster.es/post/agenda-rock-2026-38621/"
+    enlaces = re.findall(r"https://blog\.ticketmaster\.es/post/agenda-rock-20\d\d-\d+/", ctx.get("https://blog.ticketmaster.es/"))
+    url = max(enlaces, default=url)
     yield from tm_blog_parse(ctx.get(url), url, ctx.today)
 
 
